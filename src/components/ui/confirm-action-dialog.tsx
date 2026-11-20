@@ -2,13 +2,13 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { useActionState } from "react";
-import type { ClubActionState } from "@/app/(signed-in)/book-clubs/actions";
 import { Button } from "@/components/ui/button";
 
-type ClubAction = (
-  previous: ClubActionState,
+type ActionState = { error?: string };
+type ConfirmAction = (
+  previous: ActionState,
   formData: FormData,
-) => Promise<ClubActionState>;
+) => Promise<ActionState>;
 
 // The form lives inside the popup, which unmounts on close, so a stale error
 // never survives cancelling and reopening.
@@ -22,7 +22,7 @@ function ConfirmForm({
 }: {
   fieldName: string;
   fieldValue: string;
-  action: ClubAction;
+  action: ConfirmAction;
   confirmLabel: string;
   pendingLabel: string;
   confirmVariant: "default" | "destructive";
@@ -48,7 +48,7 @@ function ConfirmForm({
   );
 }
 
-export function ClubConfirmDialog({
+export function ConfirmActionDialog({
   fieldName = "clubId",
   fieldValue,
   confirmVariant = "destructive",
@@ -68,7 +68,7 @@ export function ClubConfirmDialog({
   description: string;
   confirmLabel: string;
   pendingLabel: string;
-  action: ClubAction;
+  action: ConfirmAction;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {

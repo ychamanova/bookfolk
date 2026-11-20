@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { continueToClubAction } from "@/app/(public)/plan/actions";
@@ -8,13 +7,17 @@ import { BallotForm } from "@/components/polls/ballot-form";
 import { BookCover } from "@/components/polls/book-cover";
 import { ClearParamNotice } from "@/components/polls/clear-param-notice";
 import { ClosePollButton } from "@/components/polls/close-poll-button";
+import { JoinClubForm } from "@/components/polls/join-club-form";
+import { OrganizerLink } from "@/components/polls/organizer-link";
 import { ShareLink } from "@/components/polls/share-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageContainer } from "@/components/ui/page-container";
-import { getPollView, type PollView } from "@/lib/polls/data";
+import { getSession } from "@/lib/auth/server";
+import { isEmailVerified } from "@/lib/book-clubs";
+import { getPollVersion, getPollView, type PollView } from "@/lib/polls/data";
 import { MAX_SCORE } from "@/lib/polls/tally";
-import { hashToken, isToken, participantCookieName } from "@/lib/polls/token";
+import { getParticipantTokenHash } from "@/lib/polls/token";
 import { isUuid } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
@@ -35,13 +38,12 @@ export default async function PollPage({
   const { pollId } = await params;
   if (!isUuid(pollId)) notFound();
 
-  const token = (await cookies()).get(participantCookieName(pollId))?.value;
-  const validToken = token && isToken(token) ? token : null;
-  const poll = await getPollView(
-    pollId,
-    validToken ? hashToken(validToken) : null,
-  );
-  if (!poll) notFound();
+  const tokenHash = await getParticipantTokenHash(pollId);
+  // The version is read first: if anything changes in between, the next
+  // status check sees a newer version and refreshes again.
+  const version = await getPollVersion(pollId);
+  const poll = version ? await getPollView(pollId, tokenHash) : null;
+  if (!poll || !version) notFound();
 
   const { linked } = await searchParams;
   const isOrganizer = poll.viewer?.role === "organizer";
@@ -67,13 +69,13 @@ export default async function PollPage({
         )}
 
         {poll.status === "open" ? (
-          <OpenPoll
+          <OpenPoll poll={poll} isOrganizer={isOrganizer} version={version} />
+        ) : (
+          <ClosedPoll
             poll={poll}
             isOrganizer={isOrganizer}
-            organizerToken={isOrganizer ? validToken : null}
+            account={await getVerifiedAccount()}
           />
-        ) : (
-          <ClosedPoll poll={poll} isOrganizer={isOrganizer} />
         )}
       </div>
     </PageContainer>
@@ -83,11 +85,11 @@ export default async function PollPage({
 function OpenPoll({
   poll,
   isOrganizer,
-  organizerToken,
+  version,
 }: {
   poll: PollView;
   isOrganizer: boolean;
-  organizerToken: string | null;
+  version: string;
 }) {
   const voted = poll.participants.filter((person) => person.voted);
   const waiting = poll.participants.length - voted.length;
@@ -95,7 +97,7 @@ function OpenPoll({
 
   return (
     <>
-      <AutoRefresh />
+      <AutoRefresh pollId={poll.id} version={version} />
       {viewer && (
         <Card size="compact">
           <ShareLink
@@ -164,28 +166,35 @@ function OpenPoll({
         )}
       </Card>
 
-      {organizerToken && (
+      {isOrganizer && (
         <Card size="compact">
-          <ShareLink
-            path={`/plan/${poll.id}/resume?k=${organizerToken}`}
-            label="Your private organizer link"
-          />
-          <p className="mt-2 text-xs text-muted-foreground">
-            Keep this to yourself. It lets you manage the poll from another
-            device or browser.
-          </p>
+          <OrganizerLink pollId={poll.id} />
         </Card>
       )}
     </>
   );
 }
 
+// The signed-in account, if it can join a club right away. Unverified users
+// go through the sign-in flow, which sends them to verify their email first.
+async function getVerifiedAccount() {
+  const { data: session } = await getSession();
+  if (!session?.user) return null;
+  return (await isEmailVerified(session.user.id))
+    ? { name: session.user.name }
+    : null;
+}
+
+type Account = Awaited<ReturnType<typeof getVerifiedAccount>>;
+
 function ClosedPoll({
   poll,
   isOrganizer,
+  account,
 }: {
   poll: PollView;
   isOrganizer: boolean;
+  account: Account;
 }) {
   const optionsById = new Map(
     poll.options.map((option) => [option.id, option]),
@@ -255,7 +264,12 @@ function ClosedPoll({
       </Card>
 
       <Card size="compact" className="text-center">
-        <NextStep poll={poll} viewer={viewer} isOrganizer={isOrganizer} />
+        <NextStep
+          poll={poll}
+          viewer={viewer}
+          isOrganizer={isOrganizer}
+          account={account}
+        />
       </Card>
     </>
   );
@@ -265,10 +279,12 @@ function NextStep({
   poll,
   viewer,
   isOrganizer,
+  account,
 }: {
   poll: PollView;
   viewer: PollView["viewer"];
   isOrganizer: boolean;
+  account: Account;
 }) {
   if (!viewer) {
     return (
@@ -280,6 +296,13 @@ function NextStep({
           Plan a poll for your own club
         </Link>
       </>
+    );
+  }
+  if (poll.clubDeleted) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        The book club from this poll was deleted.
+      </p>
     );
   }
   if (viewer.linked && poll.clubId) {
@@ -295,7 +318,7 @@ function NextStep({
       </>
     );
   }
-  if (viewer.linked) {
+  if (viewer.linked && !isOrganizer) {
     return (
       <p className="text-sm text-muted-foreground">
         You’re signed in. You’ll be added to the club as soon as{" "}
@@ -303,14 +326,30 @@ function NextStep({
       </p>
     );
   }
+  const heading = isOrganizer
+    ? "Turn this poll into your book club"
+    : `Join ${poll.organizerName}’s book club`;
+  // Already signed in: skip the sign-in step and do it in one click.
+  if (account) {
+    return (
+      <>
+        <p className="font-medium">{heading}</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {isOrganizer
+            ? `You’re signed in as ${account.name}. We’ll save the winning book and bring everyone who voted along.`
+            : `You’re signed in as ${account.name}. Your vote will be saved with your account.`}
+        </p>
+        <JoinClubForm
+          pollId={poll.id}
+          label={isOrganizer ? "Start the club" : "Join the club"}
+        />
+      </>
+    );
+  }
   return (
     <form action={continueToClubAction} className="flex flex-col items-center">
       <input type="hidden" name="pollId" value={poll.id} />
-      <p className="font-medium">
-        {isOrganizer
-          ? "Turn this poll into your book club"
-          : `Join ${poll.organizerName}’s book club`}
-      </p>
+      <p className="font-medium">{heading}</p>
       <p className="mt-1 text-sm text-muted-foreground">
         {isOrganizer
           ? "Sign in to save the winning book and bring everyone who voted along."

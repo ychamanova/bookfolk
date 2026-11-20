@@ -5,13 +5,10 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PageContainer } from "@/components/ui/page-container";
 import {
-  getPostSignInPath,
-  getReturnPollPath,
+  fromPlanParam,
+  resolvePostSignInPath,
 } from "@/lib/auth/post-signin-redirect";
 import { auth } from "@/lib/auth/server";
-
-const fromPlanParam = (formData: FormData) =>
-  formData.get("from") === "plan" ? "from=plan&" : "";
 
 async function signUp(formData: FormData) {
   "use server";
@@ -26,7 +23,7 @@ async function signUp(formData: FormData) {
     );
   }
 
-  redirect(await getPostSignInPath(data.user.id, await getReturnPollPath()));
+  redirect(await resolvePostSignInPath(data.user.id));
 }
 
 export default async function SignUpPage({

@@ -14,6 +14,24 @@ export async function getReturnPollPath() {
   return pollId && isUuid(pollId) ? `/plan/${pollId}/join` : null;
 }
 
+// Server Actions and Route Handlers only (cookies can't be set while rendering).
+export async function clearReturnPoll() {
+  (await cookies()).delete({ name: RETURN_POLL_COOKIE, path: "/" });
+}
+
+// For sign-in and sign-up actions: picks the next page and uses up the
+// return-to-poll cookie, keeping it only across the email verification step,
+// so it can't redirect a later sign-in (or another account on this browser).
+export async function resolvePostSignInPath(userId: string) {
+  const path = await getPostSignInPath(userId, await getReturnPollPath());
+  if (path !== "/verify-email") await clearReturnPoll();
+  return path;
+}
+
+// Keeps the "you came from a poll" context across sign-in/sign-up errors.
+export const fromPlanParam = (formData: FormData) =>
+  formData.get("from") === "plan" ? "from=plan&" : "";
+
 // returnPath comes from getReturnPollPath(); callers read it so this stays
 // usable outside a request.
 export async function getPostSignInPath(

@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { pollHasParticipantToken } from "@/lib/polls/data";
+import { pollHasResumeKey } from "@/lib/polls/data";
 import {
   hashToken,
   isToken,
@@ -8,8 +8,8 @@ import {
 } from "@/lib/polls/token";
 import { isUuid } from "@/lib/uuid";
 
-// Restores a participant's cookie from their private link, for example when
-// the organizer switches devices.
+// Signs this browser in as the organizer from their private link, for example
+// on a second device. Only resume keys are accepted, never cookie tokens.
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ pollId: string }> },
@@ -21,7 +21,7 @@ export async function GET(
   const response = NextResponse.redirect(pollUrl, 303);
   response.headers.set("Referrer-Policy", "no-referrer");
   const key = request.nextUrl.searchParams.get("k") ?? "";
-  if (isToken(key) && (await pollHasParticipantToken(pollId, hashToken(key)))) {
+  if (isToken(key) && (await pollHasResumeKey(pollId, hashToken(key)))) {
     response.cookies.set(
       participantCookieName(pollId),
       key,

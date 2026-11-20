@@ -1,6 +1,17 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, isNotNull, ne } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  isNotNull,
+  isNull,
+  max,
+  ne,
+  or,
+} from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   bookClubMembers,
@@ -56,6 +67,17 @@ export async function createPoll(input: {
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+// A browser identifies its participant with either its own cookie token or,
+// for the organizer on another device, the private resume key.
+const participantForToken = (pollId: string, tokenHash: string) =>
+  and(
+    eq(participants.pollId, pollId),
+    or(
+      eq(participants.tokenHash, tokenHash),
+      eq(participants.resumeKeyHash, tokenHash),
+    ),
+  );
+
 async function getBallots(
   pollId: string,
   executor: Transaction | typeof db = db,
@@ -94,6 +116,7 @@ export async function getPollView(pollId: string, tokenHash: string | null) {
         displayName: participants.displayName,
         role: participants.role,
         tokenHash: participants.tokenHash,
+        resumeKeyHash: participants.resumeKeyHash,
         userId: participants.userId,
         votedAt: participants.votedAt,
       })
@@ -103,7 +126,10 @@ export async function getPollView(pollId: string, tokenHash: string | null) {
   ]);
 
   const viewerRow = tokenHash
-    ? people.find((person) => person.tokenHash === tokenHash)
+    ? people.find(
+        (person) =>
+          person.tokenHash === tokenHash || person.resumeKeyHash === tokenHash,
+      )
     : undefined;
   const viewerScores: Ballot = {};
   if (viewerRow) {
@@ -125,11 +151,12 @@ export async function getPollView(pollId: string, tokenHash: string | null) {
     title: poll.title,
     status: poll.status,
     clubId: poll.clubId,
+    clubDeleted: poll.clubStartedAt !== null && poll.clubId === null,
     winnerOptionId: poll.winnerOptionId,
     organizerName: organizer?.displayName ?? "The organizer",
     options,
     // Only names and progress are public. Ballots stay private until close,
-    // and tokens never leave the server.
+    // and tokens are never sent to the browser.
     participants: people.map((person) => ({
       id: person.id,
       displayName: person.displayName,
@@ -186,12 +213,7 @@ export async function submitBallot(input: {
       ? await tx
           .select({ id: participants.id })
           .from(participants)
-          .where(
-            and(
-              eq(participants.pollId, input.pollId),
-              eq(participants.tokenHash, input.tokenHash),
-            ),
-          )
+          .where(participantForToken(input.pollId, input.tokenHash))
       : [];
 
     let token: string | null = null;
@@ -252,8 +274,7 @@ export async function closePoll(
       .from(participants)
       .where(
         and(
-          eq(participants.pollId, pollId),
-          eq(participants.tokenHash, tokenHash),
+          participantForToken(pollId, tokenHash),
           eq(participants.role, "organizer"),
         ),
       );
@@ -286,19 +307,19 @@ export type ClaimResult =
   | { status: "error"; error: string };
 
 // Links a participant to a signed-in user. The organizer's claim creates the
-// club and adds every voter who linked earlier; later voters join directly.
-// Calling it again is harmless.
+// club and adds every voter who linked earlier; later voters are added one at
+// a time when they claim. A ballot joins the club at most once, so leaving
+// sticks. Calling it again is otherwise harmless.
 export async function claimPoll(
   userId: string,
   pollId: string,
   tokenHash: string | null,
 ): Promise<ClaimResult> {
-  if (!tokenHash) {
-    return {
-      status: "error",
-      error: "Open the poll on the device you voted from, then try again.",
-    };
-  }
+  const wrongDevice = {
+    status: "error",
+    error: "Open the poll on the device you voted from, then try again.",
+  } as const;
+  if (!tokenHash) return wrongDevice;
   return db.transaction(async (tx) => {
     const [poll] = await tx
       .select()
@@ -309,22 +330,18 @@ export async function claimPoll(
     if (poll.status !== "closed") {
       return { status: "error", error: "Voting is still open." };
     }
+    if (poll.clubStartedAt && !poll.clubId) {
+      return {
+        status: "error",
+        error: "The book club from this poll was deleted.",
+      };
+    }
 
     const [participant] = await tx
       .select()
       .from(participants)
-      .where(
-        and(
-          eq(participants.pollId, pollId),
-          eq(participants.tokenHash, tokenHash),
-        ),
-      );
-    if (!participant) {
-      return {
-        status: "error",
-        error: "Open the poll on the device you voted from, then try again.",
-      };
-    }
+      .where(participantForToken(pollId, tokenHash));
+    if (!participant) return wrongDevice;
     if (participant.userId && participant.userId !== userId) {
       return {
         status: "error",
@@ -332,68 +349,118 @@ export async function claimPoll(
       };
     }
 
-    // One account per poll: if this user already linked a different ballot
-    // (for example from another device), keep that one.
+    // One ballot per account in each poll. If this account already linked a
+    // different ballot, keep that one, unless this is the organizer's: the
+    // organizer role wins so the club can be started. (Once a club exists the
+    // organizer ballot is already linked, so a move only happens before that.)
     const [alreadyLinked] = await tx
-      .select({ id: participants.id, role: participants.role })
+      .select()
       .from(participants)
       .where(
         and(eq(participants.pollId, pollId), eq(participants.userId, userId)),
       );
+    let linked = alreadyLinked ?? participant;
     if (!alreadyLinked) {
       await tx
         .update(participants)
         .set({ userId })
         .where(eq(participants.id, participant.id));
+    } else if (
+      alreadyLinked.id !== participant.id &&
+      participant.role === "organizer"
+    ) {
+      await tx
+        .update(participants)
+        .set({ userId: null })
+        .where(eq(participants.id, alreadyLinked.id));
+      await tx
+        .update(participants)
+        .set({ userId })
+        .where(eq(participants.id, participant.id));
+      linked = participant;
     }
-    const role =
-      participant.role === "organizer" || alreadyLinked?.role === "organizer"
-        ? "organizer"
-        : "voter";
 
-    let clubId = poll.clubId;
-    if (role === "organizer" && !clubId) {
-      const organizerName =
-        participant.role === "organizer" ? participant.displayName : null;
+    const now = new Date().toISOString();
+    if (linked.role === "organizer") {
+      if (poll.clubId) return { status: "joined", clubId: poll.clubId };
       const name =
-        poll.title !== DEFAULT_POLL_TITLE || !organizerName
+        poll.title !== DEFAULT_POLL_TITLE
           ? poll.title
-          : `${organizerName}’s book club`;
+          : `${linked.displayName}’s book club`;
       const [club] = await tx
         .insert(bookClubs)
         .values({ name, ownerId: userId })
         .returning({ id: bookClubs.id });
       if (!club) throw new Error("Book club insert returned no row");
-      clubId = club.id;
-      await tx.update(polls).set({ clubId }).where(eq(polls.id, pollId));
+      await tx
+        .update(polls)
+        .set({ clubId: club.id, clubStartedAt: now })
+        .where(eq(polls.id, pollId));
+      // Bring along every voter who signed in while waiting.
+      const waiting = await tx
+        .update(participants)
+        .set({ clubJoinedAt: now })
+        .where(
+          and(
+            eq(participants.pollId, pollId),
+            eq(participants.role, "voter"),
+            isNotNull(participants.userId),
+            ne(participants.userId, userId),
+            isNull(participants.clubJoinedAt),
+          ),
+        )
+        .returning({ userId: participants.userId });
+      const memberIds = waiting.flatMap((row) =>
+        row.userId ? [row.userId] : [],
+      );
+      if (memberIds.length > 0) {
+        await tx
+          .insert(bookClubMembers)
+          .values(memberIds.map((id) => ({ clubId: club.id, userId: id })))
+          .onConflictDoNothing({
+            target: [bookClubMembers.clubId, bookClubMembers.userId],
+          });
+      }
+      return { status: "joined", clubId: club.id };
     }
-    if (!clubId) return { status: "waiting" };
 
+    const clubId = poll.clubId;
+    if (!clubId) return { status: "waiting" };
     const [club] = await tx
       .select({ ownerId: bookClubs.ownerId })
       .from(bookClubs)
       .where(eq(bookClubs.id, clubId));
     if (!club) return { status: "error", error: "This club no longer exists." };
+    if (club.ownerId === userId) return { status: "joined", clubId };
 
-    const linked = await tx
-      .select({ userId: participants.userId })
-      .from(participants)
-      .where(
-        and(
-          eq(participants.pollId, pollId),
-          isNotNull(participants.userId),
-          ne(participants.userId, club.ownerId),
-        ),
-      );
-    const memberIds = linked.flatMap(({ userId }) => (userId ? [userId] : []));
-    if (memberIds.length > 0) {
-      await tx
-        .insert(bookClubMembers)
-        .values(memberIds.map((id) => ({ clubId, userId: id })))
-        .onConflictDoNothing({
-          target: [bookClubMembers.clubId, bookClubMembers.userId],
-        });
+    if (linked.clubJoinedAt) {
+      const [member] = await tx
+        .select({ userId: bookClubMembers.userId })
+        .from(bookClubMembers)
+        .where(
+          and(
+            eq(bookClubMembers.clubId, clubId),
+            eq(bookClubMembers.userId, userId),
+          ),
+        );
+      return member
+        ? { status: "joined", clubId }
+        : {
+            status: "error",
+            error:
+              "You left this book club. Ask the owner to invite you again.",
+          };
     }
+    await tx
+      .insert(bookClubMembers)
+      .values({ clubId, userId })
+      .onConflictDoNothing({
+        target: [bookClubMembers.clubId, bookClubMembers.userId],
+      });
+    await tx
+      .update(participants)
+      .set({ clubJoinedAt: now })
+      .where(eq(participants.id, linked.id));
     return { status: "joined", clubId };
   });
 }
@@ -413,18 +480,52 @@ export async function getWinningBookForClub(clubId: string) {
   return book ?? null;
 }
 
-export async function pollHasParticipantToken(
+// Mints a new private resume key for the organizer, replacing any earlier
+// one. Returns null unless tokenHash belongs to the organizer.
+export async function rotateOrganizerResumeKey(
   pollId: string,
-  tokenHash: string,
+  tokenHash: string | null,
 ) {
+  if (!tokenHash) return null;
+  const key = newToken();
+  const updated = await db
+    .update(participants)
+    .set({ resumeKeyHash: hashToken(key) })
+    .where(
+      and(
+        participantForToken(pollId, tokenHash),
+        eq(participants.role, "organizer"),
+      ),
+    )
+    .returning({ id: participants.id });
+  return updated.length > 0 ? key : null;
+}
+
+export async function pollHasResumeKey(pollId: string, keyHash: string) {
   const [row] = await db
     .select({ id: participants.id })
     .from(participants)
     .where(
       and(
         eq(participants.pollId, pollId),
-        eq(participants.tokenHash, tokenHash),
+        eq(participants.resumeKeyHash, keyHash),
       ),
     );
   return Boolean(row);
+}
+
+// A cheap fingerprint of what the open-poll page shows, so viewers only
+// re-render when a vote, a new participant, or closing actually happened.
+export async function getPollVersion(pollId: string) {
+  const [row] = await db
+    .select({
+      status: polls.status,
+      participants: count(participants.id),
+      lastVote: max(participants.votedAt),
+    })
+    .from(polls)
+    .leftJoin(participants, eq(participants.pollId, polls.id))
+    .where(eq(polls.id, pollId))
+    .groupBy(polls.id);
+  return row ? `${row.status}:${row.participants}:${row.lastVote ?? ""}` : null;
 }

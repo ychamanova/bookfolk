@@ -25,7 +25,9 @@ export default async function JoinFromPollPage({
 
   const poll = await getPollView(pollId, await getParticipantTokenHash(pollId));
   if (!poll) notFound();
-  if (poll.status !== "closed" || !poll.viewer) redirect(`/plan/${pollId}`);
+  if (poll.status !== "closed" || !poll.viewer || poll.clubDeleted) {
+    redirect(`/plan/${pollId}`);
+  }
   if (poll.viewer.linked && poll.clubId) redirect(`/book-clubs/${poll.clubId}`);
 
   const isOrganizer = poll.viewer.role === "organizer";

@@ -132,6 +132,12 @@ export const polls = pgTable(
     // together with status = 'closed' by closePoll.
     winnerOptionId: uuid("winner_option_id"),
     clubId: uuid("club_id"),
+    // Set when the organizer's claim creates the club. Stays set if the club
+    // is later deleted (club_id becomes null), so the poll isn't reopened.
+    clubStartedAt: timestamp("club_started_at", {
+      withTimezone: true,
+      mode: "string",
+    }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
       .defaultNow()
       .notNull(),
@@ -192,7 +198,16 @@ export const pollParticipants = pgTable(
     displayName: text("display_name").notNull(),
     role: text("role", { enum: ["organizer", "voter"] }).notNull(),
     tokenHash: text("token_hash").notNull(),
+    // Second credential for the organizer's private "resume" link, minted on
+    // demand so the cookie token itself is never rendered.
+    resumeKeyHash: text("resume_key_hash"),
     userId: uuid("user_id"),
+    // Set once this ballot's account has been added to the club, so a member
+    // who leaves can't rejoin by claiming the ballot again.
+    clubJoinedAt: timestamp("club_joined_at", {
+      withTimezone: true,
+      mode: "string",
+    }),
     votedAt: timestamp("voted_at", { withTimezone: true, mode: "string" }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
       .defaultNow()
@@ -218,6 +233,9 @@ export const pollParticipants = pgTable(
       sql`char_length(${table.displayName}) BETWEEN 1 AND 40`,
     ),
     uniqueIndex("poll_participants_token_unique").on(table.tokenHash),
+    uniqueIndex("poll_participants_resume_key_unique")
+      .on(table.resumeKeyHash)
+      .where(sql`${table.resumeKeyHash} IS NOT NULL`),
     uniqueIndex("poll_participants_user_unique")
       .on(table.pollId, table.userId)
       .where(sql`${table.userId} IS NOT NULL`),

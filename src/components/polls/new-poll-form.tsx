@@ -31,6 +31,10 @@ export function NewPollForm() {
     emptyBook(),
     emptyBook(),
   ]);
+  // Controlled, so React's form reset after the action keeps what was typed
+  // when the server returns a validation error.
+  const [title, setTitle] = useState("");
+  const [name, setName] = useState("");
   const filled = books.filter((book) => book.title.trim());
 
   return (
@@ -42,6 +46,8 @@ export function NewPollForm() {
         <Input
           id="title"
           name="title"
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
           placeholder={DEFAULT_POLL_TITLE}
           maxLength={MAX_POLL_TITLE_LENGTH}
         />
@@ -53,6 +59,8 @@ export function NewPollForm() {
         <Input
           id="name"
           name="name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
           required
           autoComplete="given-name"
           maxLength={MAX_DISPLAY_NAME_LENGTH}

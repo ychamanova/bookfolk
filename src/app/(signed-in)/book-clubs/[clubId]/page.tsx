@@ -28,11 +28,15 @@ export default async function BookClubPage({
   if (!isUuid(clubId)) notFound();
 
   const { joined } = await searchParams;
-  const club = await getBookClubForUser(session.user.id, clubId);
+  // The book lookup doesn't depend on access, so run both together and use
+  // the book only if the access check passes.
+  const [club, book] = await Promise.all([
+    getBookClubForUser(session.user.id, clubId),
+    getWinningBookForClub(clubId),
+  ]);
   // A deleted club, or one the user left or was removed from, sends them back
   // to their list rather than to a 404.
   if (!club) redirect("/book-clubs");
-  const book = await getWinningBookForClub(club.id);
 
   return (
     <PageContainer>

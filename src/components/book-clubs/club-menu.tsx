@@ -3,9 +3,9 @@
 import { Menu } from "@base-ui/react/menu";
 import { useRef, useState } from "react";
 import { deleteClub, leaveClub } from "@/app/(signed-in)/book-clubs/actions";
-import { ClubConfirmDialog } from "@/components/book-clubs/club-confirm-dialog";
 import { InviteMemberDialog } from "@/components/book-clubs/invite-member-dialog";
 import { Button } from "@/components/ui/button";
+import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
 
 type DialogName = "invite" | "delete" | "leave";
 
@@ -94,7 +94,7 @@ export function ClubMenu({
             open={dialog === "invite"}
             onOpenChange={close}
           />
-          <ClubConfirmDialog
+          <ConfirmActionDialog
             fieldValue={clubId}
             title={`Delete ${clubName}?`}
             description="This permanently deletes the book club, removes all of its members, and cancels any pending invitations. This can’t be undone."
@@ -106,7 +106,7 @@ export function ClubMenu({
           />
         </>
       ) : (
-        <ClubConfirmDialog
+        <ConfirmActionDialog
           fieldValue={clubId}
           title={`Leave ${clubName}?`}
           description="You’ll lose access to this book club. You can rejoin only if the owner invites you again."

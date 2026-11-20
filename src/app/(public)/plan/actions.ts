@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { clearReturnPoll } from "@/lib/auth/post-signin-redirect";
 import { getActionSession } from "@/lib/auth/server";
 import { requireVerifiedActionUser } from "@/lib/auth/verified";
 import {
@@ -20,6 +21,7 @@ import {
   closePoll,
   createPoll,
   type NewPollOption,
+  rotateOrganizerResumeKey,
   submitBallot,
 } from "@/lib/polls/data";
 import { MAX_SCORE } from "@/lib/polls/tally";
@@ -230,8 +232,31 @@ export async function joinClubAction(
     logFailure("join", error);
     return { error: "Could not join the club. Please try again." };
   }
-  (await cookies()).delete({ name: RETURN_POLL_COOKIE, path: "/" });
+  await clearReturnPoll();
   revalidatePath("/book-clubs", "layout");
   revalidatePath(`/plan/${pollId}`);
   redirect(destination);
+}
+
+export type OrganizerLinkState = { error?: string; path?: string };
+
+// The link is minted only when the organizer asks for it, so it isn't sitting
+// in the page HTML. Each new link replaces the previous one.
+export async function createOrganizerLinkAction(
+  _previous: OrganizerLinkState,
+  formData: FormData,
+): Promise<OrganizerLinkState> {
+  const pollId = String(formData.get("pollId") ?? "");
+  if (!isUuid(pollId)) return { error: "Invalid poll." };
+  try {
+    const key = await rotateOrganizerResumeKey(
+      pollId,
+      await getParticipantTokenHash(pollId),
+    );
+    if (!key) return { error: "Only the organizer can create this link." };
+    return { path: `/plan/${pollId}/resume?k=${key}` };
+  } catch (error) {
+    logFailure("organizer link", error);
+    return { error: "The link could not be created. Please try again." };
+  }
 }

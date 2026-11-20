@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { closePollAction } from "@/app/(public)/plan/actions";
-import { ClubConfirmDialog } from "@/components/book-clubs/club-confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
 
 export function ClosePollButton({
   pollId,
@@ -28,7 +28,7 @@ export function ClosePollButton({
       >
         Close voting & pick the book
       </Button>
-      <ClubConfirmDialog
+      <ConfirmActionDialog
         fieldName="pollId"
         fieldValue={pollId}
         confirmVariant="default"

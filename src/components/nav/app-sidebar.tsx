@@ -143,29 +143,16 @@ function SidebarContent({
   );
 }
 
-const REFRESH_AFTER_MS = 30_000;
-
 export function AppSidebar({ user, clubs, invitationCount }: SidebarData) {
   const [open, setOpen] = useState(false);
 
   const router = useRouter();
 
   // The layout does not re-render on soft navigation, so refresh the club list
-  // and invitation badge when the user comes back after a while. Quick tab
-  // switches are skipped: refreshing then can race a pending action's redirect
-  // (for example re-rendering a club that was just deleted).
+  // and invitation badge whenever the user comes back to the tab.
   useEffect(() => {
-    let hiddenAt: number | null = null;
     const refresh = () => {
-      if (document.visibilityState === "hidden") {
-        hiddenAt = Date.now();
-      } else if (
-        hiddenAt !== null &&
-        Date.now() - hiddenAt >= REFRESH_AFTER_MS
-      ) {
-        hiddenAt = null;
-        router.refresh();
-      }
+      if (document.visibilityState === "visible") router.refresh();
     };
     document.addEventListener("visibilitychange", refresh);
     return () => document.removeEventListener("visibilitychange", refresh);

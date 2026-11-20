@@ -33,6 +33,8 @@ export function BallotForm({
 }) {
   const [state, action, pending] = useActionState(submitBallotAction, {});
   const [scores, setScores] = useState(defaultScores);
+  // Controlled so a server error doesn't wipe the typed name on form reset.
+  const [name, setName] = useState(defaultName);
   const anyScored = Object.values(scores).some((score) => score > 0);
 
   return (
@@ -46,7 +48,8 @@ export function BallotForm({
           id="voter-name"
           name="name"
           required
-          defaultValue={defaultName}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
           autoComplete="given-name"
           maxLength={MAX_DISPLAY_NAME_LENGTH}
         />
