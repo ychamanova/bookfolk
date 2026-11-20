@@ -95,7 +95,7 @@ export function ClubMenu({
             onOpenChange={close}
           />
           <ClubConfirmDialog
-            clubId={clubId}
+            fieldValue={clubId}
             title={`Delete ${clubName}?`}
             description="This permanently deletes the book club, removes all of its members, and cancels any pending invitations. This can’t be undone."
             confirmLabel="Delete permanently"
@@ -107,7 +107,7 @@ export function ClubMenu({
         </>
       ) : (
         <ClubConfirmDialog
-          clubId={clubId}
+          fieldValue={clubId}
           title={`Leave ${clubName}?`}
           description="You’ll lose access to this book club. You can rejoin only if the owner invites you again."
           confirmLabel="Leave book club"

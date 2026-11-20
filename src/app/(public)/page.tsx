@@ -1,4 +1,6 @@
 import Image from "next/image";
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 
 const HERO_IMAGE =
   "https://images.unsplash.com/photo-1495640452828-3df6795cf69b?auto=format";
@@ -27,6 +29,15 @@ export default function Home() {
           <p className="max-w-2xl text-xl leading-8 text-white/80 sm:text-2xl">
             A place to organize your book club. Then take it offline.
           </p>
+          <div className="flex flex-col items-start gap-2">
+            <Link href="/plan" className={buttonVariants({ size: "lg" })}>
+              Plan your next read
+            </Link>
+            <p className="text-sm text-white/70">
+              Pick a few books and share a link. Your friends score them, no
+              account needed.
+            </p>
+          </div>
         </div>
       </main>
     </div>
