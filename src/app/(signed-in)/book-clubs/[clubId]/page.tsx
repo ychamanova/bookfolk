@@ -1,12 +1,10 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { ClubMenu } from "@/components/book-clubs/club-menu";
 import { JoinedNotice } from "@/components/book-clubs/joined-notice";
 import { PageContainer } from "@/components/ui/page-container";
-import { getSession } from "@/lib/auth/server";
+import { requireUser } from "@/lib/auth/session";
 import { getBookClubForUser } from "@/lib/book-clubs";
 import { isUuid } from "@/lib/uuid";
-
-export const dynamic = "force-dynamic";
 
 export default async function BookClubPage({
   params,
@@ -15,18 +13,13 @@ export default async function BookClubPage({
   params: Promise<{ clubId: string }>;
   searchParams: Promise<{ joined?: string }>;
 }) {
-  const { data: session } = await getSession();
-
-  if (!session?.user) {
-    redirect("/signin");
-  }
-
+  const user = await requireUser();
   const { clubId } = await params;
   if (!isUuid(clubId)) notFound();
 
-  const { joined } = await searchParams;
-  const club = await getBookClubForUser(session.user.id, clubId);
+  const club = await getBookClubForUser(user.id, clubId);
   if (!club) notFound();
+  const { joined } = await searchParams;
 
   return (
     <PageContainer>

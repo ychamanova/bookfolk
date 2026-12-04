@@ -3,14 +3,10 @@ import nextEnv from "@next/env";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
+import { directDatabaseUrl } from "../src/lib/db/connection";
 
 nextEnv.loadEnvConfig(process.cwd());
-const connection =
-  process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
-if (!connection) throw new Error("DATABASE_URL is required.");
-const url = new URL(connection);
-url.hostname = url.hostname.replace("-pooler.", ".");
-const pool = new pg.Pool({ connectionString: url.toString() });
+const pool = new pg.Pool({ connectionString: directDatabaseUrl() });
 
 try {
   await migrate(drizzle(pool), {

@@ -16,7 +16,7 @@ const widths = {
   sm: "max-w-sm", // single-purpose forms (sign in, verify email)
   md: "max-w-md", // account-style cards
   lg: "max-w-lg", // lists and detail pages
-} as const;
+};
 
 function PageContainer({
   className,
@@ -24,10 +24,9 @@ function PageContainer({
   width = "lg",
   children,
   ...props
-}: Omit<ComponentProps<"main">, "children"> &
+}: ComponentProps<"main"> &
   VariantProps<typeof pageContainerVariants> & {
     width?: keyof typeof widths;
-    children: React.ReactNode;
   }) {
   return (
     <main
@@ -40,4 +39,4 @@ function PageContainer({
   );
 }
 
-export { PageContainer, pageContainerVariants };
+export { PageContainer };

@@ -1,17 +1,16 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import nextEnv from "@next/env";
+import { toDirectUrl } from "../src/lib/db/connection";
 
 nextEnv.loadEnvConfig(process.cwd());
 // Never run fixture writes against the app's configured database.
 const testUrl = process.env.TEST_DATABASE_URL;
 assert(testUrl, "Set TEST_DATABASE_URL to an isolated Neon branch.");
+const hostOf = (url: string) => new URL(toDirectUrl(url)).hostname;
 assert.notEqual(
-  new URL(testUrl).hostname.replace("-pooler.", "."),
-  new URL(process.env.DATABASE_URL ?? testUrl).hostname.replace(
-    "-pooler.",
-    ".",
-  ),
+  hostOf(testUrl),
+  hostOf(process.env.DATABASE_URL ?? testUrl),
   "Tests require a database branch separate from the app database.",
 );
 process.env.DATABASE_URL = testUrl;
@@ -73,6 +72,7 @@ try {
   assert.equal(await getPostSignInPath(recipient), "/book-clubs/invited");
   const [invitation] = await clubs.getInvitationsForUser(recipient);
   assert(invitation);
+  assert.equal(invitation.invitedByName, "Invitation test");
   assert.equal(
     await clubs.acceptBookClubInvitation(outsider, invitation.id),
     null,
@@ -107,7 +107,7 @@ try {
     (await clubs.inviteToBookClub(owner, clubId, emailFor(unverified))).success,
   );
   assert.equal(await clubs.isEmailVerified(unverified), false);
-  assert.equal(await clubs.getPendingInvitationCount(unverified), 1);
+  assert.equal(await clubs.getPendingInvitationCount(unverified), 0);
   assert.equal((await clubs.getInvitationsForUser(unverified)).length, 0);
   const [unverifiedInvite] = await query(
     `SELECT id FROM book_club_invitations WHERE club_id = $1::uuid AND invitee_email = $2`,
@@ -122,6 +122,7 @@ try {
     [unverified],
   );
   assert.equal(await clubs.isEmailVerified(unverified), true);
+  assert.equal(await clubs.getPendingInvitationCount(unverified), 1);
   assert.equal((await clubs.getInvitationsForUser(unverified)).length, 1);
   assert.equal(
     await clubs.acceptBookClubInvitation(unverified, unverifiedInvite.id),
@@ -142,6 +143,9 @@ try {
 
   assert.equal(await clubs.leaveBookClub(owner, clubId), false);
   assert.equal(await clubs.leaveBookClub(outsider, clubId), false);
+  assert.equal(await clubs.leaveBookClub(futureUser, clubId), true);
+  assert.equal(await clubs.getBookClubForUser(futureUser, clubId), null);
+  assert.equal(await clubs.leaveBookClub(futureUser, clubId), false);
   assert.equal(await clubs.deleteBookClub(recipient, clubId), false);
   assert.equal(await clubs.deleteBookClub(outsider, clubId), false);
   assert.equal((await clubs.getBookClubsForUser(owner)).length, 1);
@@ -156,7 +160,7 @@ try {
   );
   assert.equal(Number(remaining.count), 0);
   console.log(
-    "Passed: owner/member roles, invite authorization, email normalization, concurrent invites and acceptance, verification, pre-signup invites, redirects, and cascade cleanup.",
+    "Passed: owner/member roles, invite authorization, email normalization, concurrent invites and acceptance, verification, pre-signup invites, redirects, leaving, and cascade cleanup.",
   );
 } finally {
   try {

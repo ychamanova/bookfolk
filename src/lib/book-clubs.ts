@@ -18,16 +18,23 @@ import {
   bookClubInvitations as invitations,
   bookClubMembers as members,
 } from "@/lib/db/schema";
+import { isValidEmail, normalizeEmail } from "@/lib/email";
+
+export type ClubRole = "owner" | "member";
 
 const normalizedEmail = (email: SQLWrapper) =>
   sql<string>`lower(btrim(${email}))`;
 
-function accessibleClubs(userId: string) {
+const roleOf = (userId: string) =>
+  sql<ClubRole>`case when ${bookClubs.ownerId} = ${userId} then 'owner' else 'member' end`;
+
+// Clubs the user owns or has joined.
+function isAccessibleBy(userId: string) {
   return or(
     eq(bookClubs.ownerId, userId),
     exists(
       db
-        .select({ clubId: members.clubId })
+        .select()
         .from(members)
         .where(
           and(eq(members.clubId, bookClubs.id), eq(members.userId, userId)),
@@ -36,42 +43,42 @@ function accessibleClubs(userId: string) {
   );
 }
 
+// Joins each invitation to the account its email was sent to.
+const toInvitee = eq(
+  invitations.inviteeEmail,
+  normalizedEmail(authUsers.email),
+);
+
+// Unverified users see no invitations: they haven't proven they own the email.
+function isPendingFor(userId: string) {
+  return and(
+    eq(authUsers.id, userId),
+    eq(authUsers.emailVerified, true),
+    eq(invitations.status, "pending"),
+  );
+}
+
 export async function getBookClubsForUser(userId: string) {
   return db
-    .select({
-      id: bookClubs.id,
-      name: bookClubs.name,
-      created_at: bookClubs.createdAt,
-      role: sql<
-        "owner" | "member"
-      >`case when ${bookClubs.ownerId} = ${userId} then 'owner' else 'member' end`,
-    })
+    .select({ id: bookClubs.id, name: bookClubs.name, role: roleOf(userId) })
     .from(bookClubs)
-    .where(accessibleClubs(userId))
+    .where(isAccessibleBy(userId))
     .orderBy(desc(bookClubs.createdAt));
 }
 
 export async function getBookClubForUser(userId: string, clubId: string) {
   const [club] = await db
-    .select({
-      id: bookClubs.id,
-      name: bookClubs.name,
-      role: sql<
-        "owner" | "member"
-      >`case when ${bookClubs.ownerId} = ${userId} then 'owner' else 'member' end`,
-    })
+    .select({ id: bookClubs.id, name: bookClubs.name, role: roleOf(userId) })
     .from(bookClubs)
-    .where(and(eq(bookClubs.id, clubId), accessibleClubs(userId)));
+    .where(and(eq(bookClubs.id, clubId), isAccessibleBy(userId)));
   return club ?? null;
 }
-
-export type BookClub = Awaited<ReturnType<typeof getBookClubsForUser>>[number];
 
 export async function hasBookClubs(userId: string) {
   const [club] = await db
     .select({ id: bookClubs.id })
     .from(bookClubs)
-    .where(accessibleClubs(userId))
+    .where(isAccessibleBy(userId))
     .limit(1);
   return Boolean(club);
 }
@@ -81,39 +88,23 @@ export async function getInvitationsForUser(userId: string) {
   return db
     .select({
       id: invitations.id,
-      club_name: bookClubs.name,
-      invited_by_name: inviter.name,
+      clubName: bookClubs.name,
+      invitedByName: inviter.name,
     })
     .from(invitations)
+    .innerJoin(authUsers, toInvitee)
     .innerJoin(bookClubs, eq(bookClubs.id, invitations.clubId))
-    .innerJoin(authUsers, eq(authUsers.id, userId))
     .innerJoin(inviter, eq(inviter.id, invitations.invitedBy))
-    .where(
-      and(
-        eq(invitations.status, "pending"),
-        eq(invitations.inviteeEmail, normalizedEmail(authUsers.email)),
-        eq(authUsers.emailVerified, true),
-      ),
-    )
+    .where(isPendingFor(userId))
     .orderBy(desc(invitations.createdAt));
 }
-
-export type ClubInvitation = Awaited<
-  ReturnType<typeof getInvitationsForUser>
->[number];
 
 export async function getPendingInvitationCount(userId: string) {
   const [row] = await db
     .select({ count: count() })
     .from(invitations)
-    .innerJoin(authUsers, eq(authUsers.id, userId))
-    .where(
-      and(
-        eq(invitations.status, "pending"),
-        eq(invitations.inviteeEmail, normalizedEmail(authUsers.email)),
-        eq(authUsers.emailVerified, true),
-      ),
-    );
+    .innerJoin(authUsers, toInvitee)
+    .where(isPendingFor(userId));
   return row?.count ?? 0;
 }
 
@@ -130,10 +121,8 @@ export async function inviteToBookClub(
   clubId: string,
   rawEmail: string,
 ): Promise<{ success?: true; error?: string }> {
-  const email = rawEmail.trim().toLowerCase();
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-    return { error: "Enter a valid email address." };
-  }
+  const email = normalizeEmail(rawEmail);
+  if (!isValidEmail(email)) return { error: "Enter a valid email address." };
 
   return db.transaction(async (tx) => {
     // Lock the club while checking ownership and inserting the invitation.
@@ -149,19 +138,18 @@ export async function inviteToBookClub(
       .select({ email: authUsers.email })
       .from(authUsers)
       .where(eq(authUsers.id, ownerId));
-    if (!owner || owner.email.trim().toLowerCase() === email) {
+    if (!owner || normalizeEmail(owner.email) === email) {
       return { error: "You own this club already." };
     }
 
-    const member = alias(authUsers, "member");
     const [existingMember] = await tx
       .select({ userId: members.userId })
       .from(members)
-      .innerJoin(member, eq(member.id, members.userId))
+      .innerJoin(authUsers, eq(authUsers.id, members.userId))
       .where(
         and(
           eq(members.clubId, clubId),
-          eq(normalizedEmail(member.email), email),
+          eq(normalizedEmail(authUsers.email), email),
         ),
       )
       .limit(1);
@@ -183,6 +171,7 @@ export async function inviteToBookClub(
   });
 }
 
+// Returns the club id, or null if the user can't accept this invitation.
 export async function acceptBookClubInvitation(
   userId: string,
   invitationId: string,
@@ -203,13 +192,10 @@ export async function acceptBookClubInvitation(
           eq(invitations.id, invitationId),
           eq(authUsers.id, userId),
           eq(authUsers.emailVerified, true),
-          eq(invitations.inviteeEmail, normalizedEmail(authUsers.email)),
+          toInvitee,
           or(
             eq(invitations.status, "pending"),
-            and(
-              eq(invitations.status, "accepted"),
-              eq(invitations.acceptedBy, authUsers.id),
-            ),
+            eq(invitations.acceptedBy, authUsers.id),
           ),
         ),
       )
@@ -219,7 +205,7 @@ export async function acceptBookClubInvitation(
     await tx
       .insert(members)
       .values({ clubId: accepted.clubId, userId })
-      .onConflictDoNothing({ target: [members.clubId, members.userId] });
+      .onConflictDoNothing();
     return accepted.clubId;
   });
 }

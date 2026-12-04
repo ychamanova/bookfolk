@@ -1,25 +1,21 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { PageContainer } from "@/components/ui/page-container";
-import { getPostSignInPath } from "@/lib/auth/post-signin-redirect";
+import { AuthCard } from "@/components/auth/auth-card";
+import { Field } from "@/components/ui/field";
+import {
+  getPostSignInPath,
+  pathWithError,
+} from "@/lib/auth/post-signin-redirect";
 import { auth } from "@/lib/auth/server";
 
 async function signUp(formData: FormData) {
   "use server";
-  const name = String(formData.get("name") ?? "");
-  const email = String(formData.get("email") ?? "");
-  const password = String(formData.get("password") ?? "");
-
-  const { data, error } = await auth.signUp.email({ name, email, password });
-  if (error || !data?.user) {
-    redirect(
-      `/signup?error=${encodeURIComponent(error?.message ?? "Something went wrong. Please try again.")}`,
-    );
-  }
-
+  const { data, error } = await auth.signUp.email({
+    name: String(formData.get("name") ?? ""),
+    email: String(formData.get("email") ?? ""),
+    password: String(formData.get("password") ?? ""),
+  });
+  if (error || !data?.user) redirect(pathWithError("/signup", error?.message));
   redirect(await getPostSignInPath(data.user.id));
 }
 
@@ -31,62 +27,14 @@ export default async function SignUpPage({
   const { error } = await searchParams;
 
   return (
-    <PageContainer align="center" width="sm">
-      <Card>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Create an account
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Join bookfolk and find your next book club.
-        </p>
-        <form action={signUp} className="mt-6 flex flex-col gap-4">
-          {error && (
-            <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {error}
-            </p>
-          )}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="name" className="text-sm font-medium">
-              Name
-            </label>
-            <Input
-              id="name"
-              name="name"
-              type="text"
-              required
-              autoComplete="name"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="email" className="text-sm font-medium">
-              Email
-            </label>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="password" className="text-sm font-medium">
-              Password
-            </label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              required
-              minLength={8}
-              autoComplete="new-password"
-            />
-          </div>
-          <Button type="submit" className="mt-2 w-full">
-            Sign up
-          </Button>
-        </form>
-        <p className="mt-6 text-center text-sm text-muted-foreground">
+    <AuthCard
+      title="Create an account"
+      description="Join bookfolk and find your next book club."
+      action={signUp}
+      error={error}
+      submitLabel="Sign up"
+      footer={
+        <>
           Already have an account?{" "}
           <Link
             href="/signin"
@@ -94,8 +42,31 @@ export default async function SignUpPage({
           >
             Sign in
           </Link>
-        </p>
-      </Card>
-    </PageContainer>
+        </>
+      }
+    >
+      <Field
+        label="Name"
+        name="name"
+        type="text"
+        required
+        autoComplete="name"
+      />
+      <Field
+        label="Email"
+        name="email"
+        type="email"
+        required
+        autoComplete="email"
+      />
+      <Field
+        label="Password"
+        name="password"
+        type="password"
+        required
+        minLength={8}
+        autoComplete="new-password"
+      />
+    </AuthCard>
   );
 }
