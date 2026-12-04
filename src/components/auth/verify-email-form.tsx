@@ -7,7 +7,13 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth/client";
 
-export function VerifyEmailForm({ email }: { email: string }) {
+export function VerifyEmailForm({
+  email,
+  next,
+}: {
+  email: string;
+  next: string;
+}) {
   const router = useRouter();
   const codeId = useId();
   const [sent, setSent] = useState(false);
@@ -50,7 +56,7 @@ export function VerifyEmailForm({ email }: { email: string }) {
       if (result.error)
         throw new Error(result.error.message ?? "Could not verify the code.");
       setMessage("Email verified. Taking you to bookfolk…");
-      router.replace("/book-clubs");
+      router.replace(next);
       router.refresh();
     } catch (err) {
       setError(

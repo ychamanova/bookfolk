@@ -7,6 +7,8 @@
     "db:studio": "drizzle-kit studio",
     "db:migrate": "node scripts/migrate.mjs",
     "test:invitations": "node --conditions=react-server --import tsx scripts/test-club-invitations.mts",
+    "test:tally": "node --import tsx scripts/test-tally.mts",
+    "test:polls": "node --conditions=react-server --import tsx scripts/test-polls.mts",
     "test:auth": "node --conditions=react-server --import tsx scripts/test-auth-session.mts",
     "dev": "next dev",
     "build": "next build",

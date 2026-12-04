@@ -2,31 +2,35 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { useActionState } from "react";
-import type { ClubActionState } from "@/app/(signed-in)/book-clubs/actions";
 import { Button } from "@/components/ui/button";
 
-type ClubAction = (
-  previous: ClubActionState,
+type ActionState = { error?: string };
+type ConfirmAction = (
+  previous: ActionState,
   formData: FormData,
-) => Promise<ClubActionState>;
+) => Promise<ActionState>;
 
 // The form lives inside the popup, which unmounts on close, so a stale error
 // never survives cancelling and reopening.
 function ConfirmForm({
-  clubId,
+  fieldName,
+  fieldValue,
   action,
   confirmLabel,
   pendingLabel,
+  confirmVariant,
 }: {
-  clubId: string;
-  action: ClubAction;
+  fieldName: string;
+  fieldValue: string;
+  action: ConfirmAction;
   confirmLabel: string;
   pendingLabel: string;
+  confirmVariant: "default" | "destructive";
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   return (
     <form action={formAction} className="mt-5 flex flex-col gap-4">
-      <input type="hidden" name="clubId" value={clubId} />
+      <input type="hidden" name={fieldName} value={fieldValue} />
       {state.error && (
         <p role="alert" className="text-sm text-destructive">
           {state.error}
@@ -36,7 +40,7 @@ function ConfirmForm({
         <Dialog.Close render={<Button variant="ghost" disabled={pending} />}>
           Cancel
         </Dialog.Close>
-        <Button type="submit" variant="destructive" disabled={pending}>
+        <Button type="submit" variant={confirmVariant} disabled={pending}>
           {pending ? pendingLabel : confirmLabel}
         </Button>
       </div>
@@ -44,8 +48,10 @@ function ConfirmForm({
   );
 }
 
-export function ClubConfirmDialog({
-  clubId,
+export function ConfirmActionDialog({
+  fieldName = "clubId",
+  fieldValue,
+  confirmVariant = "destructive",
   title,
   description,
   confirmLabel,
@@ -54,12 +60,15 @@ export function ClubConfirmDialog({
   open,
   onOpenChange,
 }: {
-  clubId: string;
+  /** Hidden form field sent to the action, e.g. clubId or pollId. */
+  fieldName?: string;
+  fieldValue: string;
+  confirmVariant?: "default" | "destructive";
   title: string;
   description: string;
   confirmLabel: string;
   pendingLabel: string;
-  action: ClubAction;
+  action: ConfirmAction;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -73,7 +82,9 @@ export function ClubConfirmDialog({
             {description}
           </Dialog.Description>
           <ConfirmForm
-            clubId={clubId}
+            fieldName={fieldName}
+            fieldValue={fieldValue}
+            confirmVariant={confirmVariant}
             action={action}
             confirmLabel={confirmLabel}
             pendingLabel={pendingLabel}
