@@ -10,6 +10,14 @@ export default defineConfig({
   schema: "./src/lib/db/schema.ts",
   out: "./drizzle",
   schemaFilter: ["public"],
-  tablesFilter: ["book_clubs", "book_club_members", "book_club_invitations"],
+  tablesFilter: [
+    "book_clubs",
+    "book_club_members",
+    "book_club_invitations",
+    "polls",
+    "poll_options",
+    "poll_participants",
+    "poll_scores",
+  ],
   dbCredentials: { url: directDatabaseUrl() },
 });

@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/auth/auth-card";
 import { Field } from "@/components/ui/field";
 import {
-  getPostSignInPath,
+  fromPlanParam,
   pathWithError,
+  resolvePostSignInPath,
 } from "@/lib/auth/post-signin-redirect";
 import { auth } from "@/lib/auth/server";
 
@@ -15,21 +16,27 @@ async function signUp(formData: FormData) {
     email: String(formData.get("email") ?? ""),
     password: String(formData.get("password") ?? ""),
   });
-  if (error || !data?.user) redirect(pathWithError("/signup", error?.message));
-  redirect(await getPostSignInPath(data.user.id));
+  if (error || !data?.user)
+    redirect(pathWithError("/signup", error?.message, fromPlanParam(formData)));
+  redirect(await resolvePostSignInPath(data.user.id));
 }
 
 export default async function SignUpPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; from?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, from } = await searchParams;
+  const fromPlan = from === "plan";
 
   return (
     <AuthCard
       title="Create an account"
-      description="Join bookfolk and find your next book club."
+      description={
+        fromPlan
+          ? "Create an account to save your vote and join the club."
+          : "Join bookfolk and find your next book club."
+      }
       action={signUp}
       error={error}
       submitLabel="Sign up"
@@ -37,7 +44,7 @@ export default async function SignUpPage({
         <>
           Already have an account?{" "}
           <Link
-            href="/signin"
+            href={fromPlan ? "/signin?from=plan" : "/signin"}
             className="text-foreground underline underline-offset-4"
           >
             Sign in
@@ -45,6 +52,7 @@ export default async function SignUpPage({
         </>
       }
     >
+      {fromPlan && <input type="hidden" name="from" value="plan" />}
       <Field
         label="Name"
         name="name"

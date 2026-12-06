@@ -11,6 +11,7 @@ vi.mock("@/lib/book-clubs", () => ({
   getPendingInvitationCount: vi.fn(),
   hasBookClubs: vi.fn(),
 }));
+vi.mock("@/lib/polls/token", () => ({ RETURN_POLL_COOKIE: "return_poll" }));
 
 describe("getPostSignInPath", () => {
   beforeEach(() => {

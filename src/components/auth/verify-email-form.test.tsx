@@ -22,7 +22,7 @@ beforeEach(() => {
 
 async function sendCode() {
   const user = userEvent.setup();
-  render(<VerifyEmailForm email="ada@example.com" />);
+  render(<VerifyEmailForm email="ada@example.com" next="/book-clubs" />);
   await user.click(
     screen.getByRole("button", { name: "Send verification code" }),
   );

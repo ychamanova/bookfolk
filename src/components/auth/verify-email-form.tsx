@@ -9,7 +9,13 @@ import { authClient } from "@/lib/auth/client";
 
 type AuthResult = { error?: { message?: string } | null };
 
-export function VerifyEmailForm({ email }: { email: string }) {
+export function VerifyEmailForm({
+  email,
+  next,
+}: {
+  email: string;
+  next: string;
+}) {
   const router = useRouter();
   const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
@@ -56,7 +62,7 @@ export function VerifyEmailForm({ email }: { email: string }) {
     );
     if (!ok) return;
     setMessage("Email verified. Taking you to bookfolk…");
-    router.replace("/book-clubs");
+    router.replace(next);
     router.refresh();
   }
 

@@ -15,6 +15,20 @@
       "when": 1795045709798,
       "tag": "0001_owner_fk",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795133328470,
+      "tag": "0002_polls",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795139646531,
+      "tag": "0003_poll_club_tracking",
+      "breakpoints": true
     }
   ]
 }

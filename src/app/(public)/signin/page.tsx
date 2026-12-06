@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import { AuthCard } from "@/components/auth/auth-card";
 import { Field } from "@/components/ui/field";
 import {
-  getPostSignInPath,
+  fromPlanParam,
   pathWithError,
+  resolvePostSignInPath,
 } from "@/lib/auth/post-signin-redirect";
 import { auth } from "@/lib/auth/server";
 
@@ -14,21 +15,27 @@ async function signIn(formData: FormData) {
     email: String(formData.get("email") ?? ""),
     password: String(formData.get("password") ?? ""),
   });
-  if (error || !data?.user) redirect(pathWithError("/signin", error?.message));
-  redirect(await getPostSignInPath(data.user.id));
+  if (error || !data?.user)
+    redirect(pathWithError("/signin", error?.message, fromPlanParam(formData)));
+  redirect(await resolvePostSignInPath(data.user.id));
 }
 
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; from?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, from } = await searchParams;
+  const fromPlan = from === "plan";
 
   return (
     <AuthCard
       title="Sign in"
-      description="Welcome back to bookfolk."
+      description={
+        fromPlan
+          ? "Sign in to save your vote and join the club."
+          : "Welcome back to bookfolk."
+      }
       action={signIn}
       error={error}
       submitLabel="Sign in"
@@ -36,7 +43,7 @@ export default async function SignInPage({
         <>
           Don&apos;t have an account?{" "}
           <Link
-            href="/signup"
+            href={fromPlan ? "/signup?from=plan" : "/signup"}
             className="text-foreground underline underline-offset-4"
           >
             Sign up
@@ -44,6 +51,7 @@ export default async function SignInPage({
         </>
       }
     >
+      {fromPlan && <input type="hidden" name="from" value="plan" />}
       <Field
         label="Email"
         name="email"

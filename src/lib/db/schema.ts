@@ -3,8 +3,10 @@ import {
   check,
   foreignKey,
   index,
+  integer,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -113,5 +115,160 @@ export const bookClubInvitations = pgTable(
     index("book_club_invitations_email_idx")
       .on(table.inviteeEmail, table.createdAt.desc().nullsFirst())
       .where(sql`${table.status} = 'pending'`),
+  ],
+);
+
+// Anonymous book polls. Participants are identified by a hashed cookie token
+// until they sign in at the end, when the poll turns into a book club.
+export const polls = pgTable(
+  "polls",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    title: text("title").notNull(),
+    status: text("status", { enum: ["open", "closed"] })
+      .default("open")
+      .notNull(),
+    // Not a foreign key, to avoid a polls <-> poll_options cycle. Always set
+    // together with status = 'closed' by closePoll.
+    winnerOptionId: uuid("winner_option_id"),
+    clubId: uuid("club_id"),
+    // Set when the organizer's claim creates the club. Stays set if the club
+    // is later deleted (club_id becomes null), so the poll isn't reopened.
+    clubStartedAt: timestamp("club_started_at", {
+      withTimezone: true,
+      mode: "string",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+      .defaultNow()
+      .notNull(),
+    closedAt: timestamp("closed_at", { withTimezone: true, mode: "string" }),
+  },
+  (table) => [
+    foreignKey({
+      name: "polls_club_id_fkey",
+      columns: [table.clubId],
+      foreignColumns: [bookClubs.id],
+    }).onDelete("set null"),
+    check("polls_status_check", sql`${table.status} IN ('open', 'closed')`),
+    check(
+      "polls_closed_check",
+      sql`(${table.status} = 'closed') = (${table.closedAt} IS NOT NULL)`,
+    ),
+    check(
+      "polls_title_check",
+      sql`char_length(${table.title}) BETWEEN 1 AND 80`,
+    ),
+    index("polls_club_idx").on(table.clubId),
+  ],
+);
+
+export const pollOptions = pgTable(
+  "poll_options",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    pollId: uuid("poll_id").notNull(),
+    title: text("title").notNull(),
+    author: text("author"),
+    openLibraryKey: text("open_library_key"),
+    coverId: integer("cover_id"),
+    position: smallint("position").notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "poll_options_poll_id_fkey",
+      columns: [table.pollId],
+      foreignColumns: [polls.id],
+    }).onDelete("cascade"),
+    check(
+      "poll_options_title_check",
+      sql`char_length(${table.title}) BETWEEN 1 AND 200`,
+    ),
+    uniqueIndex("poll_options_title_unique").on(
+      table.pollId,
+      sql`lower(${table.title})`,
+    ),
+  ],
+);
+
+export const pollParticipants = pgTable(
+  "poll_participants",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    pollId: uuid("poll_id").notNull(),
+    displayName: text("display_name").notNull(),
+    role: text("role", { enum: ["organizer", "voter"] }).notNull(),
+    tokenHash: text("token_hash").notNull(),
+    // Second credential for the organizer's private "resume" link, minted on
+    // demand so the cookie token itself is never rendered.
+    resumeKeyHash: text("resume_key_hash"),
+    userId: uuid("user_id"),
+    // Set once this ballot's account has been added to the club, so a member
+    // who leaves can't rejoin by claiming the ballot again.
+    clubJoinedAt: timestamp("club_joined_at", {
+      withTimezone: true,
+      mode: "string",
+    }),
+    votedAt: timestamp("voted_at", { withTimezone: true, mode: "string" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "poll_participants_poll_id_fkey",
+      columns: [table.pollId],
+      foreignColumns: [polls.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "poll_participants_user_id_fkey",
+      columns: [table.userId],
+      foreignColumns: [authUsers.id],
+    }).onDelete("set null"),
+    check(
+      "poll_participants_role_check",
+      sql`${table.role} IN ('organizer', 'voter')`,
+    ),
+    check(
+      "poll_participants_name_check",
+      sql`char_length(${table.displayName}) BETWEEN 1 AND 40`,
+    ),
+    uniqueIndex("poll_participants_token_unique").on(table.tokenHash),
+    uniqueIndex("poll_participants_resume_key_unique")
+      .on(table.resumeKeyHash)
+      .where(sql`${table.resumeKeyHash} IS NOT NULL`),
+    uniqueIndex("poll_participants_user_unique")
+      .on(table.pollId, table.userId)
+      .where(sql`${table.userId} IS NOT NULL`),
+    uniqueIndex("poll_participants_organizer_unique")
+      .on(table.pollId)
+      .where(sql`${table.role} = 'organizer'`),
+    index("poll_participants_poll_idx").on(table.pollId),
+  ],
+);
+
+export const pollScores = pgTable(
+  "poll_scores",
+  {
+    participantId: uuid("participant_id").notNull(),
+    optionId: uuid("option_id").notNull(),
+    score: smallint("score").notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: "poll_scores_pkey",
+      columns: [table.participantId, table.optionId],
+    }),
+    foreignKey({
+      name: "poll_scores_participant_id_fkey",
+      columns: [table.participantId],
+      foreignColumns: [pollParticipants.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "poll_scores_option_id_fkey",
+      columns: [table.optionId],
+      foreignColumns: [pollOptions.id],
+    }).onDelete("cascade"),
+    check("poll_scores_score_check", sql`${table.score} BETWEEN 0 AND 5`),
+    index("poll_scores_option_idx").on(table.optionId),
   ],
 );
