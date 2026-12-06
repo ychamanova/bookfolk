@@ -1,9 +1,12 @@
 import { notFound, redirect } from "next/navigation";
 import { ClubMenu } from "@/components/book-clubs/club-menu";
 import { JoinedNotice } from "@/components/book-clubs/joined-notice";
+import { BookCover } from "@/components/polls/book-cover";
+import { Card } from "@/components/ui/card";
 import { PageContainer } from "@/components/ui/page-container";
 import { getSession } from "@/lib/auth/server";
 import { getBookClubForUser } from "@/lib/book-clubs";
+import { getWinningBookForClub } from "@/lib/polls/data";
 import { isUuid } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
@@ -25,8 +28,15 @@ export default async function BookClubPage({
   if (!isUuid(clubId)) notFound();
 
   const { joined } = await searchParams;
-  const club = await getBookClubForUser(session.user.id, clubId);
-  if (!club) notFound();
+  // The book lookup doesn't depend on access, so run both together and use
+  // the book only if the access check passes.
+  const [club, book] = await Promise.all([
+    getBookClubForUser(session.user.id, clubId),
+    getWinningBookForClub(clubId),
+  ]);
+  // A deleted club, or one the user left or was removed from, sends them back
+  // to their list rather than to a 404.
+  if (!club) redirect("/book-clubs");
 
   return (
     <PageContainer>
@@ -42,6 +52,18 @@ export default async function BookClubPage({
         <ClubMenu clubId={club.id} clubName={club.name} role={club.role} />
       </div>
       {joined === "1" && <JoinedNotice />}
+      {book && (
+        <Card size="compact" className="mt-6 flex items-center gap-4">
+          <BookCover coverId={book.coverId} title={book.title} size="md" />
+          <div className="min-w-0">
+            <p className="text-sm text-muted-foreground">Now reading</p>
+            <p className="font-semibold leading-snug">{book.title}</p>
+            {book.author && (
+              <p className="text-sm text-muted-foreground">{book.author}</p>
+            )}
+          </div>
+        </Card>
+      )}
     </PageContainer>
   );
 }
