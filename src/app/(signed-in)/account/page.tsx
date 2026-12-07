@@ -1,11 +1,16 @@
 import { AppPage } from "@/components/ui/app-page";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { signOut } from "@/lib/auth/actions";
 import { requireUser } from "@/lib/auth/session";
 
 export default async function AccountPage() {
   const user = await requireUser();
+
+  // A quiet column of details rather than a card. Logging out lives in the
+  // sidebar.
+  const details = [
+    { label: "Email", value: user.email },
+    { label: "Name", value: user.name || "—" },
+    { label: "Password", value: "••••••••" },
+  ];
 
   return (
     <AppPage
@@ -13,17 +18,17 @@ export default async function AccountPage() {
       title="Account"
       description={`Welcome, ${user.name || user.email}.`}
     >
-      <Card size="compact" className="max-w-md">
-        <dl className="space-y-1">
-          <dt className="text-xs text-muted-foreground">Email</dt>
-          <dd className="font-medium">{user.email}</dd>
-        </dl>
-        <form action={signOut} className="mt-6">
-          <Button type="submit" variant="outline">
-            Log out
-          </Button>
-        </form>
-      </Card>
+      <dl className="max-w-md divide-y divide-border text-sm">
+        {details.map(({ label, value }) => (
+          <div
+            key={label}
+            className="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 py-3"
+          >
+            <dt className="text-muted-foreground">{label}:</dt>
+            <dd className="truncate font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
     </AppPage>
   );
 }

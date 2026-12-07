@@ -1,9 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
+import {
+  type FormEvent,
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+} from "react";
 import { updateBookAction } from "@/app/(signed-in)/shelf/actions";
 import { StarRatingInput } from "@/components/shelf/star-rating";
-import { Button } from "@/components/ui/button";
 import { Field, FormError } from "@/components/ui/field";
 import { type ShelfStatus, STATUS_LABELS } from "@/lib/shelf-constants";
 import { cn } from "@/lib/utils";
@@ -25,9 +30,39 @@ export function BookDetailsForm({
   rating: number | null;
 }) {
   const [state, action, pending] = useActionState(updateBookAction, {});
+  const formRef = useRef<HTMLFormElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // Every change saves itself: picks save right away, typed page numbers
+  // wait for a pause so we don't save on each keystroke.
+  const scheduleSave = (delay = 0) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => formRef.current?.requestSubmit(), delay);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  // Submit by hand rather than via `action` so React doesn't reset the
+  // fields after each save while someone is still typing.
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    startTransition(() => action(data));
+  };
 
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form
+      ref={formRef}
+      onSubmit={onSubmit}
+      onChange={(event) => {
+        const target = event.target as unknown as HTMLInputElement;
+        scheduleSave(target.type === "number" ? 700 : 0);
+      }}
+      onBlur={(event) => {
+        if ((event.target as unknown as HTMLInputElement).type === "number")
+          scheduleSave();
+      }}
+      className="relative flex flex-col gap-5"
+    >
       <input type="hidden" name="bookId" value={bookId} />
       <fieldset>
         <legend className="text-sm font-medium">Status</legend>
@@ -72,19 +107,20 @@ export function BookDetailsForm({
         />
       </div>
 
-      <StarRatingInput name="rating" defaultValue={rating} />
+      <StarRatingInput
+        name="rating"
+        defaultValue={rating}
+        onValueChange={() => scheduleSave()}
+      />
 
       <FormError>{state.error}</FormError>
-      <div className="flex items-center gap-3">
-        <Button type="submit" variant="outline" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </Button>
-        {state.success && !pending && (
-          <p role="status" className="text-sm text-muted-foreground">
-            Saved.
-          </p>
-        )}
-      </div>
+      {/* Overlaid beside the "Status" heading so it takes no extra space. */}
+      <p
+        role="status"
+        className="absolute top-0 right-0 text-xs leading-5 text-muted-foreground"
+      >
+        {pending ? "Saving…" : state.success ? "Saved." : ""}
+      </p>
     </form>
   );
 }

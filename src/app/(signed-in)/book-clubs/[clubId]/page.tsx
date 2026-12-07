@@ -38,7 +38,16 @@ export default async function BookClubPage({
   return (
     <AppPage
       eyebrow={
-        club.role === "owner" ? "Your club · Owner" : "Your club · Member"
+        <>
+          Your club
+          <span
+            aria-hidden
+            className="mx-3 align-middle text-base leading-none"
+          >
+            ·
+          </span>
+          {club.role === "owner" ? "Owner" : "Member"}
+        </>
       }
       title={club.name}
       actions={
@@ -58,7 +67,6 @@ export default async function BookClubPage({
         <Card
           key={poll.id}
           size="compact"
-          tone="highlight"
           className="flex flex-wrap items-center justify-between gap-4"
         >
           <div className="min-w-0">

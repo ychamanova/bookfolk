@@ -186,14 +186,14 @@ export function AppSidebar({ user, clubs, invitationCount }: SidebarData) {
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 overflow-y-auto border-r border-sidebar-border bg-sidebar p-6 text-sidebar-foreground md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 overflow-y-auto border-r border-sidebar-border bg-sidebar/50 backdrop-blur-md p-6 text-sidebar-foreground md:flex">
         <SidebarContent
           user={user}
           clubs={clubs}
           invitationCount={invitationCount}
         />
       </aside>
-      <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar px-6 text-sidebar-foreground md:hidden">
+      <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar/50 backdrop-blur-md px-6 text-sidebar-foreground md:hidden">
         <Logo />
         <Dialog.Root open={open} onOpenChange={setOpen}>
           <Dialog.Trigger

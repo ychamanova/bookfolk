@@ -111,12 +111,8 @@
           "name": "book_club_invitations_club_id_fkey",
           "tableFrom": "book_club_invitations",
           "tableTo": "book_clubs",
-          "columnsFrom": [
-            "club_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["club_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -125,12 +121,8 @@
           "tableFrom": "book_club_invitations",
           "tableTo": "user",
           "schemaTo": "neon_auth",
-          "columnsFrom": [
-            "invited_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["invited_by"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -139,12 +131,8 @@
           "tableFrom": "book_club_invitations",
           "tableTo": "user",
           "schemaTo": "neon_auth",
-          "columnsFrom": [
-            "accepted_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["accepted_by"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -214,12 +202,8 @@
           "name": "book_club_members_club_id_fkey",
           "tableFrom": "book_club_members",
           "tableTo": "book_clubs",
-          "columnsFrom": [
-            "club_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["club_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -228,12 +212,8 @@
           "tableFrom": "book_club_members",
           "tableTo": "user",
           "schemaTo": "neon_auth",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -241,10 +221,7 @@
       "compositePrimaryKeys": {
         "book_club_members_pkey": {
           "name": "book_club_members_pkey",
-          "columns": [
-            "club_id",
-            "user_id"
-          ]
+          "columns": ["club_id", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -306,12 +283,8 @@
           "tableFrom": "book_clubs",
           "tableTo": "user",
           "schemaTo": "neon_auth",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -398,12 +371,8 @@
           "name": "poll_options_poll_id_fkey",
           "tableFrom": "poll_options",
           "tableTo": "polls",
-          "columnsFrom": [
-            "poll_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["poll_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -577,12 +546,8 @@
           "name": "poll_participants_poll_id_fkey",
           "tableFrom": "poll_participants",
           "tableTo": "polls",
-          "columnsFrom": [
-            "poll_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["poll_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -591,12 +556,8 @@
           "tableFrom": "poll_participants",
           "tableTo": "user",
           "schemaTo": "neon_auth",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -661,12 +622,8 @@
           "name": "poll_scores_participant_id_fkey",
           "tableFrom": "poll_scores",
           "tableTo": "poll_participants",
-          "columnsFrom": [
-            "participant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["participant_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -674,12 +631,8 @@
           "name": "poll_scores_option_id_fkey",
           "tableFrom": "poll_scores",
           "tableTo": "poll_options",
-          "columnsFrom": [
-            "option_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["option_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -687,10 +640,7 @@
       "compositePrimaryKeys": {
         "poll_scores_pkey": {
           "name": "poll_scores_pkey",
-          "columns": [
-            "participant_id",
-            "option_id"
-          ]
+          "columns": ["participant_id", "option_id"]
         }
       },
       "uniqueConstraints": {},
@@ -781,12 +731,8 @@
           "name": "polls_club_id_fkey",
           "tableFrom": "polls",
           "tableTo": "book_clubs",
-          "columnsFrom": [
-            "club_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["club_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -954,12 +900,8 @@
           "tableFrom": "shelf_books",
           "tableTo": "user",
           "schemaTo": "neon_auth",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1063,12 +1005,8 @@
           "name": "shelf_notes_shelf_book_id_fkey",
           "tableFrom": "shelf_notes",
           "tableTo": "shelf_books",
-          "columnsFrom": [
-            "shelf_book_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["shelf_book_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }

@@ -1,15 +1,21 @@
 # bookfolk to-do
 
-Open items to come back to. Last updated 2026-12-06 (branch `design-system`).
+Open items to come back to. Last updated 2026-12-07.
 
-## Before shipping `design-system`
+## Before shipping
 
 - [ ] **Apply the shelf migration to main.** `drizzle/0004_shelf.sql` (`shelf_books`, `shelf_notes`) is on the Neon **dev** branch only. It isn't on `test` or `main`. Run `npm run db:migrate` with `.env.local` pointed at main. The main URL is saved in `.env.local.main-backup`; restore it afterwards.
 - [ ] **Click through the signed-in screens in a browser.** None of these have been checked visually:
-  - [ ] Every page uses the new `AppPage` layout: Your clubs, a club page, Invited, New club, Account.
+  - [ ] Page header on every signed-in page (Your clubs, a club page, Invited, New club, Account, My shelf): centred title between the ruled lines, back link top left, buttons (e.g. "Plan your next read") top right on the title's row and on their own row on phones. Check long club names at medium widths.
+  - [ ] Book page: the framed banner (curls line up with the frame, sage-butter `--meadow` fill, shadow), the full-width cover (and that it's capped on phones), and the full-width layout on wide screens.
+  - [ ] Page background gradient and the translucent sidebar/mobile header, in light and dark mode.
   - [ ] Sidebar: the serif logo goes to `/`, "My shelf" appears, and selected/hover states use `#ecebe7`. Also check the mobile drawer.
-  - [ ] Club page: "Plan your next read" (owner only), the yellow open-poll card, "Rename book club" in the `⋯` menu, and keyboard/focus behavior in the menu.
-  - [ ] Shelf: add a book, the cards, the book page, status and pages, the star rating (hover, click, click again to clear), takeaway, notes and quotes, delete a note, remove a book.
+  - [ ] Pink buttons: rounded-corner shape and the even inner/outer shadow.
+  - [ ] Club page: "Plan your next read" (owner only), the open-poll card (now a plain card), the bigger dot in "Your club · Owner", "Rename book club" in the `⋯` menu, and keyboard/focus behavior in the menu.
+  - [ ] Shelf: add a book, the cards, remove a book.
+  - [ ] Book page status card auto-saves: status and stars save on click (including clearing a rating), page numbers after a pause or on leaving the field, "Saving…/Saved." top right, errors at the bottom.
+  - [ ] Book page tabs (Your takeaway / Notes / Quotes): switching, keyboard, add and delete notes and quotes in their own tabs.
+  - [ ] Takeaway: click in to edit, Save/Cancel appear at the top once changed, the handwriting font and ruled lines line up with the text, no stray top line, box fills the column and grows as you type.
   - [ ] `/design-system` matches the reference image.
 - [ ] **Run the full club-poll flow on dev with two browsers:**
   - [ ] The owner starts a poll from the club page.
@@ -50,6 +56,8 @@ Open items to come back to. Last updated 2026-12-06 (branch `design-system`).
 
 ## Shelf: next steps
 
+- [ ] Edit a saved note or quote. Today you can only add or delete them; there's no update action.
+
 - [ ] Add a club's poll winner to each member's "Reading" shelf automatically.
 - [ ] Resurface one old note or quote on the signed-in home page.
 - [ ] Tags on notes, plus search across all notes (Postgres full-text search).
@@ -65,6 +73,7 @@ Open items to come back to. Last updated 2026-12-06 (branch `design-system`).
 - [ ] Dark theme: use `var(--ink)` instead of the repeated `#f3f7fa`/`#1b1a2e`, and add an `--ink-inverse` token.
 - [ ] `addShelfNote`: one SQL statement instead of a transaction (fewer round trips on Neon).
 - [ ] Skip the auth lookup on anonymous votes when there's no session cookie (`getActionPollAccount` in poll actions).
+- [ ] Takeaway box: clicking the padding around the text doesn't focus it. Make the whole panel focus the textarea.
 - [ ] Optional: clear `requested.current` in `club-menu.tsx` when the menu closes without a choice, and make `UUID_PATTERN` private in `src/lib/uuid.ts`.
 
 ## Design system follow-ups
@@ -72,7 +81,7 @@ Open items to come back to. Last updated 2026-12-06 (branch `design-system`).
 - [ ] Extract `Dialog`/`Sheet`, and add `Alert`, `Label` and `Select` components.
 - [ ] Add an `aria-invalid` style to `Input` and `Textarea`.
 - [ ] Missing tokens: overlay, shadow, motion, type scale.
-- [ ] Write `docs/design-system.md` (palette, type, components, when to use `Card tone="highlight"`).
+- [ ] Write `docs/design-system.md` (palette including `--meadow`, type including the `font-hand` handwriting font, components, the `TitlePlaque` header and when to use `framed`, the `notebook-lines` utility).
 - [ ] Bring the public pages (sign in, sign up, `/plan`, poll pages) up to the Reading Room style. They still use the older centered `PageContainer` look.
 
 ## Feature ideas (from brainstorming)

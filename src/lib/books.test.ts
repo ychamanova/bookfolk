@@ -20,7 +20,9 @@ describe("normalizeBook", () => {
   });
 
   it("accepts a cover id sent as form digits", () => {
-    expect(normalizeBook({ title: "Book", coverId: "42" })?.coverId).toBe(42);
+    expect(normalizeBook({ title: "Book", coverId: "42" })).toMatchObject({
+      coverId: 42,
+    });
   });
 
   it("drops metadata that doesn't look right instead of rejecting", () => {
@@ -36,9 +38,9 @@ describe("normalizeBook", () => {
       openLibraryKey: null,
       coverId: null,
     });
-    expect(normalizeBook({ title: "Book", coverId: "-1" })?.coverId).toBe(
-      null,
-    );
+    expect(normalizeBook({ title: "Book", coverId: "-1" })).toMatchObject({
+      coverId: null,
+    });
   });
 
   it("skips blank titles and rejects overlong ones", () => {
