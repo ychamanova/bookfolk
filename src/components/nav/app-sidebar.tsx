@@ -9,7 +9,7 @@ import {
   Menu01Icon,
   UserCircleIcon,
 } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -25,9 +25,37 @@ type SidebarData = {
   invitationCount: number;
 };
 
-const itemClass =
-  "flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring";
+const linkClass =
+  "rounded-xl text-sm transition-colors outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring";
 const activeClass = "bg-sidebar-accent text-sidebar-accent-foreground";
+
+function NavLink({
+  href,
+  active,
+  icon,
+  onNavigate,
+  className,
+  children,
+}: {
+  href: string;
+  active: boolean;
+  icon?: IconSvgElement;
+  onNavigate?: () => void;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      onNavigate={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={cn(linkClass, className, active && activeClass)}
+    >
+      {icon && <HugeiconsIcon icon={icon} className="size-5" aria-hidden />}
+      {children}
+    </Link>
+  );
+}
 
 function SidebarContent({
   user,
@@ -36,10 +64,7 @@ function SidebarContent({
   onNavigate,
 }: SidebarData & { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const onInvited = pathname === "/book-clubs/invited";
-  const onClubsHome =
-    pathname === "/book-clubs" || pathname === "/book-clubs/new";
-  const onAccount = pathname === "/account";
+  const topLevel = "flex items-center gap-3 px-3 py-3 font-medium";
 
   return (
     <>
@@ -53,69 +78,55 @@ function SidebarContent({
       <nav aria-label="Main navigation" className="mt-10">
         <ul className="space-y-2">
           <li>
-            <Link
+            <NavLink
               href="/book-clubs"
+              icon={BookOpen01Icon}
+              active={
+                pathname === "/book-clubs" || pathname === "/book-clubs/new"
+              }
               onNavigate={onNavigate}
-              aria-current={onClubsHome ? "page" : undefined}
-              className={cn(itemClass, onClubsHome && activeClass)}
+              className={topLevel}
             >
-              <HugeiconsIcon
-                icon={BookOpen01Icon}
-                className="size-5"
-                aria-hidden
-              />
               Your clubs
-            </Link>
+            </NavLink>
             {clubs.length > 0 && (
               <ul className="mt-1 ml-5 space-y-1 border-l border-sidebar-border pl-3">
-                {clubs.map((club) => {
-                  const href = `/book-clubs/${club.id}`;
-                  const active = pathname === href;
-                  return (
-                    <li key={club.id}>
-                      <Link
-                        href={href}
-                        onNavigate={onNavigate}
-                        aria-current={active ? "page" : undefined}
-                        className={cn(
-                          "block truncate rounded-lg px-3 py-2 text-sm transition-colors outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-                          active &&
-                            "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
-                        )}
-                      >
-                        {club.name}
-                      </Link>
-                    </li>
-                  );
-                })}
+                {clubs.map((club) => (
+                  <li key={club.id}>
+                    <NavLink
+                      href={`/book-clubs/${club.id}`}
+                      active={pathname === `/book-clubs/${club.id}`}
+                      onNavigate={onNavigate}
+                      className="block truncate rounded-lg px-3 py-2 aria-[current=page]:font-medium"
+                    >
+                      {club.name}
+                    </NavLink>
+                  </li>
+                ))}
               </ul>
             )}
           </li>
           <li>
-            <Link
+            <NavLink
               href="/book-clubs/invited"
+              icon={Mail01Icon}
+              active={pathname === "/book-clubs/invited"}
               onNavigate={onNavigate}
-              aria-current={onInvited ? "page" : undefined}
-              className={cn(itemClass, onInvited && activeClass)}
+              className={topLevel}
             >
-              <HugeiconsIcon icon={Mail01Icon} className="size-5" aria-hidden />
-              Invited{invitationCount > 0 ? ` (${invitationCount})` : ""}
-            </Link>
+              Invited{invitationCount > 0 && ` (${invitationCount})`}
+            </NavLink>
           </li>
           <li>
-            <Link
+            <NavLink
               href="/account"
+              icon={UserCircleIcon}
+              active={pathname === "/account"}
               onNavigate={onNavigate}
-              aria-current={onAccount ? "page" : undefined}
-              className={cn(itemClass, onAccount && activeClass)}
+              className={topLevel}
             >
-              <HugeiconsIcon
-                icon={UserCircleIcon}
-                className="size-5"
-                aria-hidden
-              />
               Account
-            </Link>
+            </NavLink>
           </li>
         </ul>
       </nav>
@@ -145,7 +156,6 @@ function SidebarContent({
 
 export function AppSidebar({ user, clubs, invitationCount }: SidebarData) {
   const [open, setOpen] = useState(false);
-
   const router = useRouter();
 
   // The layout does not re-render on soft navigation, so refresh the club list

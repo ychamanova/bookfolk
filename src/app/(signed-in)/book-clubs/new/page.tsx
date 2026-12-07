@@ -1,18 +1,8 @@
-import { redirect } from "next/navigation";
 import { NewClubForm } from "@/components/book-clubs/new-club-form";
 import { Card } from "@/components/ui/card";
 import { PageContainer } from "@/components/ui/page-container";
-import { getSession } from "@/lib/auth/server";
 
-export const dynamic = "force-dynamic";
-
-export default async function NewBookClubPage() {
-  const { data: session } = await getSession();
-
-  if (!session?.user) {
-    redirect("/signin");
-  }
-
+export default function NewBookClubPage() {
   return (
     <PageContainer align="center" width="sm">
       <Card>

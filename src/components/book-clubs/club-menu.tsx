@@ -6,16 +6,25 @@ import { deleteClub, leaveClub } from "@/app/(signed-in)/book-clubs/actions";
 import { InviteMemberDialog } from "@/components/book-clubs/invite-member-dialog";
 import { Button } from "@/components/ui/button";
 import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
+import type { ClubRole } from "@/lib/book-clubs";
+import { cn } from "@/lib/utils";
 
 type DialogName = "invite" | "delete" | "leave";
 
-const itemClass =
-  "flex w-full cursor-default items-center rounded-lg px-3 py-2 text-sm outline-none select-none data-highlighted:bg-muted";
+const MENU_ITEMS: Record<
+  ClubRole,
+  { dialog: DialogName; label: string; destructive?: boolean }[]
+> = {
+  owner: [
+    { dialog: "invite", label: "Invite members" },
+    { dialog: "delete", label: "Delete book club", destructive: true },
+  ],
+  member: [{ dialog: "leave", label: "Leave book club", destructive: true }],
+};
 
-// Actions for a club: owners can invite and delete, members can leave. Each
-// menu item opens a dialog that is controlled from here. The dialog opens only
-// once the menu has finished closing, so the menu's focus restoration and the
-// dialog's focus trap never compete.
+// Owners can invite and delete; members can leave. Each menu item opens a
+// dialog, but only once the menu has finished closing, so the menu's focus
+// restoration and the dialog's focus trap never compete.
 export function ClubMenu({
   clubId,
   clubName,
@@ -23,23 +32,26 @@ export function ClubMenu({
 }: {
   clubId: string;
   clubName: string;
-  role: "owner" | "member";
+  role: ClubRole;
 }) {
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const requested = useRef<DialogName | null>(null);
 
-  const close = (open: boolean) => {
-    if (!open) setDialog(null);
-  };
+  const dialogProps = (name: DialogName) => ({
+    clubId,
+    open: dialog === name,
+    onOpenChange: (open: boolean) => {
+      if (!open) setDialog(null);
+    },
+  });
 
   return (
     <>
       <Menu.Root
         onOpenChangeComplete={(open) => {
-          if (!open && requested.current) {
-            setDialog(requested.current);
-            requested.current = null;
-          }
+          if (open) return;
+          setDialog(requested.current);
+          requested.current = null;
         }}
       >
         <Menu.Trigger
@@ -53,47 +65,27 @@ export function ClubMenu({
         <Menu.Portal>
           <Menu.Positioner align="end" sideOffset={4} className="z-50">
             <Menu.Popup className="min-w-48 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg outline-none">
-              {role === "owner" ? (
-                <>
-                  <Menu.Item
-                    className={itemClass}
-                    onClick={() => {
-                      requested.current = "invite";
-                    }}
-                  >
-                    Invite members
-                  </Menu.Item>
-                  <Menu.Item
-                    className={`${itemClass} text-destructive`}
-                    onClick={() => {
-                      requested.current = "delete";
-                    }}
-                  >
-                    Delete book club
-                  </Menu.Item>
-                </>
-              ) : (
+              {MENU_ITEMS[role].map((item) => (
                 <Menu.Item
-                  className={`${itemClass} text-destructive`}
+                  key={item.dialog}
+                  className={cn(
+                    "flex w-full cursor-default items-center rounded-lg px-3 py-2 text-sm outline-none select-none data-highlighted:bg-muted",
+                    item.destructive && "text-destructive",
+                  )}
                   onClick={() => {
-                    requested.current = "leave";
+                    requested.current = item.dialog;
                   }}
                 >
-                  Leave book club
+                  {item.label}
                 </Menu.Item>
-              )}
+              ))}
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>
       </Menu.Root>
       {role === "owner" ? (
         <>
-          <InviteMemberDialog
-            clubId={clubId}
-            clubName={clubName}
-            open={dialog === "invite"}
-            onOpenChange={close}
-          />
+          <InviteMemberDialog clubName={clubName} {...dialogProps("invite")} />
           <ConfirmActionDialog
             fieldValue={clubId}
             title={`Delete ${clubName}?`}
@@ -101,8 +93,7 @@ export function ClubMenu({
             confirmLabel="Delete permanently"
             pendingLabel="Deleting…"
             action={deleteClub}
-            open={dialog === "delete"}
-            onOpenChange={close}
+            {...dialogProps("delete")}
           />
         </>
       ) : (
@@ -113,8 +104,7 @@ export function ClubMenu({
           confirmLabel="Leave book club"
           pendingLabel="Leaving…"
           action={leaveClub}
-          open={dialog === "leave"}
-          onOpenChange={close}
+          {...dialogProps("leave")}
         />
       )}
     </>

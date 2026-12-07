@@ -4,12 +4,10 @@ import { JoinedNotice } from "@/components/book-clubs/joined-notice";
 import { BookCover } from "@/components/polls/book-cover";
 import { Card } from "@/components/ui/card";
 import { PageContainer } from "@/components/ui/page-container";
-import { getSession } from "@/lib/auth/server";
+import { requireUser } from "@/lib/auth/session";
 import { getBookClubForUser } from "@/lib/book-clubs";
 import { getWinningBookForClub } from "@/lib/polls/data";
 import { isUuid } from "@/lib/uuid";
-
-export const dynamic = "force-dynamic";
 
 export default async function BookClubPage({
   params,
@@ -18,12 +16,7 @@ export default async function BookClubPage({
   params: Promise<{ clubId: string }>;
   searchParams: Promise<{ joined?: string }>;
 }) {
-  const { data: session } = await getSession();
-
-  if (!session?.user) {
-    redirect("/signin");
-  }
-
+  const user = await requireUser();
   const { clubId } = await params;
   if (!isUuid(clubId)) notFound();
 
@@ -31,7 +24,7 @@ export default async function BookClubPage({
   // The book lookup doesn't depend on access, so run both together and use
   // the book only if the access check passes.
   const [club, book] = await Promise.all([
-    getBookClubForUser(session.user.id, clubId),
+    getBookClubForUser(user.id, clubId),
     getWinningBookForClub(clubId),
   ]);
   // A deleted club, or one the user left or was removed from, sends them back

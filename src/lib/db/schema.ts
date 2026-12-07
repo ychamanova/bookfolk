@@ -272,6 +272,3 @@ export const pollScores = pgTable(
     index("poll_scores_option_idx").on(table.optionId),
   ],
 );
-
-export type BookClub = typeof bookClubs.$inferSelect;
-export type NewBookClub = typeof bookClubs.$inferInsert;

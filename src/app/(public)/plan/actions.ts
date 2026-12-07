@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { clearReturnPoll } from "@/lib/auth/post-signin-redirect";
 import { getActionSession } from "@/lib/auth/server";
-import { requireVerifiedActionUser } from "@/lib/auth/verified";
+import { requireVerifiedActionUser } from "@/lib/auth/session";
 import {
   DEFAULT_POLL_TITLE,
   MAX_AUTHOR_LENGTH,

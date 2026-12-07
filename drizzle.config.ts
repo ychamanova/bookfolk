@@ -1,14 +1,9 @@
 import { createRequire } from "node:module";
 import { defineConfig } from "drizzle-kit";
+import { directDatabaseUrl } from "./src/lib/db/connection";
 
 const require = createRequire(import.meta.url);
 require("@next/env").loadEnvConfig(process.cwd());
-
-const connection =
-  process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
-if (!connection) throw new Error("DATABASE_URL is required.");
-const url = new URL(connection);
-url.hostname = url.hostname.replace("-pooler.", ".");
 
 export default defineConfig({
   dialect: "postgresql",
@@ -24,5 +19,5 @@ export default defineConfig({
     "poll_participants",
     "poll_scores",
   ],
-  dbCredentials: { url: url.toString() },
+  dbCredentials: { url: directDatabaseUrl() },
 });

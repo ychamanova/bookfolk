@@ -40,6 +40,11 @@ Test migrations on an isolated Neon branch before applying them to the app's
 database. Existing club owners remain in `book_clubs.owner_id`; accepted members
 and invitations are stored in `book_club_members` and `book_club_invitations`.
 
+## Tests
+
+Run `npm test` for the unit and component tests (Vitest + Testing Library).
+They mock the database and auth, so they need no secrets.
+
 ## Invitation checks
 
 Run `npm run test:invitations` with `TEST_DATABASE_URL` set to a migrated, isolated
@@ -47,7 +52,7 @@ Neon branch. The script refuses the app's configured database host, creates
 disposable fixtures, and cleans them up afterward.
 
 Owners invite by email through the club's three-dot button. Recipients find
-invitations in **Book Clubs → Invited**, verify their email if needed, and accept
+invitations under **Invited** in the sidebar, verify their email if needed, and accept
 to join as a member. Invitations also work before the recipient signs up.
 Invitation emails are not sent; the verification form uses the existing Neon
 Auth email OTP service.
@@ -55,7 +60,7 @@ Auth email OTP service.
 ## Server authentication
 
 Pages, layouts, and Server Components read sessions with `getSession()` from
-`src/lib/auth/server.ts`. This reader validates sessions without writing cookies
+`src/lib/auth/server.ts` (or `requireUser()` from `src/lib/auth/session.ts`). This reader validates sessions without writing cookies
 and deduplicates reads within each render. Use `auth` from the same module in
 sign-in/sign-out actions, Route Handlers, and the auth proxy, where cookie writes
 are allowed. Actions that create clubs or invitations or accept invitations use
@@ -65,8 +70,6 @@ proxy handles session renewal for protected pages.
 Run `npm run test:auth` to check session-cache expiration and the read-only render
 boundary. These checks use mocked auth responses and need no database or secrets.
 
-See [SECURITY_REVIEW.md](SECURITY_REVIEW.md) for the security review, dependency
-override rationale, verification results, and outstanding development-tool findings.
 
 ## Stack
 

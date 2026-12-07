@@ -1,11 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Field, FormError } from "@/components/ui/field";
 import { authClient } from "@/lib/auth/client";
+
+type AuthResult = { error?: { message?: string } | null };
 
 export function VerifyEmailForm({
   email,
@@ -15,58 +17,53 @@ export function VerifyEmailForm({
   next: string;
 }) {
   const router = useRouter();
-  const codeId = useId();
   const [sent, setSent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  async function sendCode() {
+  // Runs an auth request and reports whether it succeeded. Failures are shown
+  // using the service's message when it gives one.
+  async function attempt(request: () => Promise<AuthResult>, failure: string) {
     setPending(true);
     setError("");
-    setMessage("");
     try {
-      const result = await authClient.emailOtp.sendVerificationOtp({
-        email,
-        type: "email-verification",
-      });
-      if (result.error)
-        throw new Error(result.error.message ?? "Could not send the code.");
-      setSent(true);
-      setMessage(`A verification code was sent to ${email}.`);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Could not send the code. Please try again.",
-      );
+      const result = await request();
+      if (result.error) setError(result.error.message ?? failure);
+      return !result.error;
+    } catch {
+      setError(failure);
+      return false;
     } finally {
       setPending(false);
     }
   }
 
+  async function sendCode() {
+    setMessage("");
+    const ok = await attempt(
+      () =>
+        authClient.emailOtp.sendVerificationOtp({
+          email,
+          type: "email-verification",
+        }),
+      "Could not send the code. Please try again.",
+    );
+    if (!ok) return;
+    setSent(true);
+    setMessage(`A verification code was sent to ${email}.`);
+  }
+
   async function verify(formData: FormData) {
-    setPending(true);
-    setError("");
-    try {
-      const result = await authClient.emailOtp.verifyEmail({
-        email,
-        otp: String(formData.get("code") ?? "").trim(),
-      });
-      if (result.error)
-        throw new Error(result.error.message ?? "Could not verify the code.");
-      setMessage("Email verified. Taking you to bookfolk…");
-      router.replace(next);
-      router.refresh();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Could not verify the code. Please try again.",
-      );
-    } finally {
-      setPending(false);
-    }
+    const otp = String(formData.get("code") ?? "").trim();
+    const ok = await attempt(
+      () => authClient.emailOtp.verifyEmail({ email, otp }),
+      "Could not verify the code. Please try again.",
+    );
+    if (!ok) return;
+    setMessage("Email verified. Taking you to bookfolk…");
+    router.replace(next);
+    router.refresh();
   }
 
   return (
@@ -89,11 +86,8 @@ export function VerifyEmailForm({
       </Button>
       {sent && (
         <form action={verify} className="space-y-3">
-          <label htmlFor={codeId} className="text-sm font-medium">
-            Verification code
-          </label>
-          <Input
-            id={codeId}
+          <Field
+            label="Verification code"
             name="code"
             inputMode="numeric"
             autoComplete="one-time-code"
@@ -109,11 +103,7 @@ export function VerifyEmailForm({
           {message}
         </p>
       )}
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <FormError>{error}</FormError>
     </Card>
   );
 }

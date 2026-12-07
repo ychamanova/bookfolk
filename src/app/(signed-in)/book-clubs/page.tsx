@@ -1,37 +1,55 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { PageContainer } from "@/components/ui/page-container";
-import { getSession } from "@/lib/auth/server";
-import { cn } from "@/lib/utils";
-
-export const dynamic = "force-dynamic";
+import { requireUser } from "@/lib/auth/session";
+import { getBookClubsForUser } from "@/lib/book-clubs";
 
 export default async function BookClubsPage() {
-  const { data: session } = await getSession();
-
-  if (!session?.user) {
-    redirect("/signin");
-  }
+  const user = await requireUser();
+  const clubs = await getBookClubsForUser(user.id);
 
   return (
     <PageContainer>
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-semibold tracking-tight">Your clubs</h1>
-        <Link href="/book-clubs/new" className={cn(buttonVariants())}>
+        <Link href="/book-clubs/new" className={buttonVariants()}>
           New book club
         </Link>
       </div>
-      <p className="mt-6 text-sm text-muted-foreground">
-        Pick a club from the sidebar, create a new one, or see your{" "}
-        <Link
-          href="/book-clubs/invited"
-          className="underline underline-offset-4"
-        >
-          invitations
-        </Link>
-        .
-      </p>
+      {clubs.length === 0 ? (
+        <p className="mt-6 text-sm text-muted-foreground">
+          You&apos;re not in any book clubs yet. Create one, or check your{" "}
+          <Link
+            href="/book-clubs/invited"
+            className="underline underline-offset-4"
+          >
+            invitations
+          </Link>
+          .
+        </p>
+      ) : (
+        <ul className="mt-6 flex flex-col gap-3">
+          {clubs.map((club) => (
+            <li key={club.id}>
+              <Link
+                href={`/book-clubs/${club.id}`}
+                className="block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Card
+                  size="compact"
+                  className="transition-colors hover:bg-muted/50"
+                >
+                  <h2 className="truncate font-medium">{club.name}</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {club.role === "owner" ? "Owner" : "Member"}
+                  </p>
+                </Card>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </PageContainer>
   );
 }

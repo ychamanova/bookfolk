@@ -5,7 +5,7 @@
   "scripts": {
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
-    "db:migrate": "node scripts/migrate.mjs",
+    "db:migrate": "tsx scripts/migrate.mts",
     "test:invitations": "node --conditions=react-server --import tsx scripts/test-club-invitations.mts",
     "test:tally": "node --import tsx scripts/test-tally.mts",
     "test:polls": "node --conditions=react-server --import tsx scripts/test-polls.mts",
@@ -17,7 +17,9 @@
     "lint:fix": "biome check --write",
     "format": "biome format --write",
     "typecheck": "tsc --noEmit",
-    "db:push": "drizzle-kit push"
+    "db:push": "drizzle-kit push",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
@@ -38,15 +40,20 @@
   "devDependencies": {
     "@biomejs/biome": "2.5.9",
     "@tailwindcss/postcss": "^4",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",
+    "jsdom": "^27.0.1",
+    "shadcn": "^4.18.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.12",
     "typescript": "^5",
-    "shadcn": "^4.18.0"
+    "vitest": "^3.2.7"
   },
   "overrides": {
     "better-auth": "1.7.25",

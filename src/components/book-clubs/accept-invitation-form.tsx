@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { acceptInvitation } from "@/app/(signed-in)/book-clubs/actions";
 import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/field";
 
 export function AcceptInvitationForm({
   invitationId,
@@ -22,11 +23,7 @@ export function AcceptInvitationForm({
       >
         {pending ? "Joining…" : "Accept"}
       </Button>
-      {state.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {state.error}
-        </p>
-      )}
+      <FormError>{state.error}</FormError>
     </form>
   );
 }

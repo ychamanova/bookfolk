@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { AppSidebar } from "@/components/nav/app-sidebar";
-import { getSession } from "@/lib/auth/server";
+import { requireUser } from "@/lib/auth/session";
 import {
   getBookClubsForUser,
   getPendingInvitationCount,
@@ -12,20 +12,14 @@ export default async function SignedInLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { data: session } = await getSession();
-
-  if (!session?.user) {
-    redirect("/signin");
-  }
+  const user = await requireUser();
   // Read the flag from the database, not the cached session, so it is current
   // right after the user verifies.
-  if (!(await isEmailVerified(session.user.id))) {
-    redirect("/verify-email");
-  }
+  if (!(await isEmailVerified(user.id))) redirect("/verify-email");
 
   const [clubs, invitationCount] = await Promise.all([
-    getBookClubsForUser(session.user.id),
-    getPendingInvitationCount(session.user.id),
+    getBookClubsForUser(user.id),
+    getPendingInvitationCount(user.id),
   ]);
 
   return (
@@ -37,7 +31,7 @@ export default async function SignedInLayout({
         Skip to content
       </a>
       <AppSidebar
-        user={{ name: session.user.name, email: session.user.email }}
+        user={{ name: user.name, email: user.email }}
         clubs={clubs.map(({ id, name }) => ({ id, name }))}
         invitationCount={invitationCount}
       />

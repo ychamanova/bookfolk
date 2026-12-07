@@ -7,6 +7,7 @@ import {
 } from "@neondatabase/auth/server";
 import { headers } from "next/headers";
 import { cache } from "react";
+import { lazy } from "@/lib/lazy";
 
 function requireEnv(name: string) {
   const value = process.env[name];
@@ -16,22 +17,15 @@ function requireEnv(name: string) {
   return value;
 }
 
-type AuthClient = ReturnType<typeof createNeonAuth>;
-type RenderAuthClient = ReturnType<typeof createAuthServer>;
-const globalForAuth = globalThis as typeof globalThis & {
-  bookfolkAuth?: { auth: AuthClient; renderAuth: RenderAuthClient };
-};
-
-// Built on first use so importing this module (builds, scripts) doesn't require
-// the auth environment variables.
-function getClients() {
-  if (globalForAuth.bookfolkAuth) return globalForAuth.bookfolkAuth;
+function createClients() {
   const baseUrl = requireEnv("NEON_AUTH_BASE_URL");
   const cookieSecret = requireEnv("NEON_AUTH_COOKIE_SECRET");
 
   // Cookie-writing client: use only in Server Actions, Route Handlers, and proxy.
   const auth = createNeonAuth({ baseUrl, cookies: { secret: cookieSecret } });
 
+  // Read-only client for rendering, which cannot persist Set-Cookie headers.
+  // Session renewal is handled by the proxy, Route Handler, and Server Actions.
   const renderAuth = createAuthServer({
     baseUrl,
     cookieSecret,
@@ -49,23 +43,22 @@ function getClients() {
         getHeader: (name) => requestHeaders.get(name),
         getOrigin: () => (host ? `${proto}://${host}` : ""),
         getFramework: () => "nextjs",
-        // Rendering cannot persist Set-Cookie headers. Session renewal is
-        // handled by the auth proxy, Route Handler, and Server Actions instead.
         setCookie: () => {},
       };
     },
   });
-  globalForAuth.bookfolkAuth = { auth, renderAuth };
+  return { auth, renderAuth };
+}
+
+const globalForAuth = globalThis as typeof globalThis & {
+  bookfolkAuth?: ReturnType<typeof createClients>;
+};
+function getClients() {
+  globalForAuth.bookfolkAuth ??= createClients();
   return globalForAuth.bookfolkAuth;
 }
 
-export const auth = new Proxy({} as AuthClient, {
-  get(_target, prop) {
-    const target = getClients().auth;
-    const value = Reflect.get(target, prop, target);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
+export const auth = lazy(() => getClients().auth);
 
 // Deduplicate reads within a render without caching sessions across requests.
 export const getSession = cache(() => getClients().renderAuth.getSession());
