@@ -50,9 +50,12 @@ export function StarDisplay({
 export function StarRatingInput({
   name,
   defaultValue,
+  onValueChange,
 }: {
   name: string;
   defaultValue: number | null;
+  /** Called after the rating changes, including when it's cleared. */
+  onValueChange?: () => void;
 }) {
   const [rating, setRating] = useState(defaultValue);
   const [hover, setHover] = useState<number | null>(null);
@@ -77,7 +80,10 @@ export function StarRatingInput({
                 checked={rating === value}
                 onChange={() => setRating(value)}
                 onClick={() => {
-                  if (rating === value) setRating(null);
+                  if (rating === value) {
+                    setRating(null);
+                    onValueChange?.();
+                  }
                 }}
                 className="sr-only"
               />

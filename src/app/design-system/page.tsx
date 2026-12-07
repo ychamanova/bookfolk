@@ -372,7 +372,7 @@ export default function DesignSystemPage() {
                   </div>
                 </Card>
 
-                <Card size="compact" tone="highlight" className="flex flex-col">
+                <Card size="compact" className="flex flex-col">
                   <div className="flex justify-between">
                     <Eyebrow className="text-foreground/70">
                       Our next get-together
