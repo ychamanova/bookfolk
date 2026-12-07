@@ -4,7 +4,7 @@ Open items to come back to. Last updated 2026-12-07.
 
 ## Before shipping
 
-- [ ] **Apply `drizzle/0005`–`0008` to test and main** (done on dev, 2026-12-07). 0006 adds `shelf_books.takeaway_saved_at` (takeaway date stamp); 0007 adds `club_meetings`, `meeting_rsvps` and `meeting_entries`; 0008 moves book details onto `club_meetings` (a club can plan several books) and drops 0005's `book_clubs.picked_*` columns. Club, book and meeting pages error until they're applied.
+- [ ] **Apply `drizzle/0005`–`0010` to test and main** (done on dev, 2026-12-07). 0010 adds `poll_time_options` and `poll_time_votes` for meeting times on book polls. 0009 adds `meeting_time_options`, `meeting_time_votes` and `club_meetings.time_locked` for voting on meeting times. 0006 adds `shelf_books.takeaway_saved_at` (takeaway date stamp); 0007 adds `club_meetings`, `meeting_rsvps` and `meeting_entries`; 0008 moves book details onto `club_meetings` (a club can plan several books) and drops 0005's `book_clubs.picked_*` columns. Club, book and meeting pages error until they're applied.
 - [ ] **Apply the shelf migration to main.** `drizzle/0004_shelf.sql` (`shelf_books`, `shelf_notes`) is on the Neon **dev** branch only. It isn't on `test` or `main`. Run `npm run db:migrate` with `.env.local` pointed at main. The main URL is saved in `.env.local.main-backup`; restore it afterwards.
 - [ ] **Click through the signed-in screens in a browser.** None of these have been checked visually:
   - [ ] Page header on every signed-in page (Your clubs, a club page, Invited, New club, Account, My shelf): centred title between the ruled lines, back link top left, buttons (e.g. "Plan your next read") top right on the title's row and on their own row on phones. Check long club names at medium widths.
@@ -15,6 +15,9 @@ Open items to come back to. Last updated 2026-12-07.
   - [ ] Club page "Our books": the owner adds books with "Add a book" (search or type a title), and several can be planned at once. Each one shows its meeting date/place, opens its own meeting page, and lands on every member's shelf as Reading ("Want to read" moves to Reading; existing Reading/Read entries are left alone). Adding the same book twice doesn't duplicate it. "Delete" (owner) asks first, then removes the book and its meeting but leaves shelves alone.
   - [ ] A closed poll's winner shows as "The poll picked" until the owner clicks "Plan a meeting", which adds it to Our books and opens its meeting page.
   - [ ] "Add to calendar" on a dated meeting: Google opens a pre-filled event in a new tab; "Apple / Outlook (.ics)" downloads a file that opens in Calendar. Check the time is right in each.
+  - [ ] Delete a poll: the organizer sees "Delete poll" on the poll page (open or closed), and the club owner gets a trash icon on the club page's poll cards. It asks first, then removes the poll and returns to the club (or `/plan`).
+  - [ ] Times on book polls: when creating a poll (`/plan`), add up to 8 suggested times; voters tick every time they can make; after closing, "Meeting time" shows counts and the chosen time. When the owner clicks "Plan a meeting" for the winner, the meeting starts on that time and carries over the times and signed-in voters' ticks.
+  - [ ] Time voting on the meeting page: anyone proposes times (proposing also votes), marks every time they can make, and removes their own proposals (owner can remove any). With no hand-set time, the meeting time follows the leader (most votes, earliest on a tie) and shows "chosen by vote". If the owner sets a time, it sticks; "Use the leading time instead" switches back. Clearing the date also switches back.
   - [ ] Meeting page (click a book under Our books): owner sets date/time and place; everyone answers going / can't make it and sees who's coming; anyone adds discussion questions and what they're bringing; you can remove your own entries and the owner can remove any. Check dates show in your own time zone.
   - [ ] Club page: "Plan your next read" (owner only), the open-poll card (now a plain card), the bigger dot in "Your club · Owner", "Rename book club" in the `⋯` menu, and keyboard/focus behavior in the menu.
   - [ ] Shelf: add a book, the cards, remove a book.
@@ -47,6 +50,8 @@ Open items to come back to. Last updated 2026-12-07.
   - [ ] An organizer closes a poll by account, not cookie.
   - [ ] `getOpenPollsForClub`.
 - [ ] Add a DB test for `addClubBook`: no duplicate club books, every member gets a Reading shelf entry without duplicates, and "Want to read" moves to Reading.
+- [ ] Add DB tests for poll times: ballots only store this poll's time ids, re-voting replaces ticks, and `seedMeetingTimesFromPoll` skips meetings that already have times or a hand-set time.
+- [ ] Add DB tests for time voting: the leader becomes `starts_at` only while `time_locked` is false, ties go to the earliest time, and removing the leader moves to the next.
 - [ ] Add DB tests for meetings: `deleteClubBook` removes RSVPs and entries, meetings can't be reached through another club's id, RSVP upsert, only the owner sets details (checked in the action), and entry removal is limited to your own unless you're the owner.
 - [ ] Add DB tests for the shelf:
   - [ ] Owner scoping, so a guessed id can't open someone else's book.
@@ -90,6 +95,12 @@ Open items to come back to. Last updated 2026-12-07.
 - [ ] Missing tokens: overlay, shadow, motion, type scale.
 - [ ] Write `docs/design-system.md` (palette including `--meadow`, type including the `font-hand` handwriting font, components, the `TitlePlaque` header and when to use `framed`, the `notebook-lines` utility).
 - [ ] Bring the public pages (sign in, sign up, `/plan`, poll pages) up to the Reading Room style. They still use the older centered `PageContainer` look.
+
+## Landing page
+
+- [ ] Replace the "Coming soon" placeholders in Bookish events and From the reading room (`EVENT_PLACEHOLDERS` / `ARTICLE_PLACEHOLDERS` in `src/app/(public)/page.tsx`) with real events and articles.
+- [ ] Rewrite the footer's "About us" draft in your own words (`src/components/nav/site-footer.tsx`).
+- [ ] Add a "find local bookshops" section (skipped for now; options were a nearby map from OpenStreetMap, or search links to Bookshop.org / Google Maps).
 
 ## Feature ideas (from brainstorming)
 

@@ -9,6 +9,7 @@ import { ClubMenu } from "@/components/book-clubs/club-menu";
 import { JoinedNotice } from "@/components/book-clubs/joined-notice";
 import { MeetingTime } from "@/components/meetings/meeting-forms";
 import { BookCover } from "@/components/polls/book-cover";
+import { DeletePollButton } from "@/components/polls/delete-poll-button";
 import { AppPage } from "@/components/ui/app-page";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -91,12 +92,23 @@ export default async function BookClubPage({
                 : "Score the books to help pick what the club reads next."}
             </p>
           </div>
-          <Link
-            href={`/plan/${poll.id}`}
-            className={buttonVariants({ variant: "outline" })}
-          >
-            {poll.voted ? "View poll" : "Vote now"}
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/plan/${poll.id}`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {poll.voted ? "View poll" : "Vote now"}
+            </Link>
+            {club.role === "owner" && (
+              <div className="flex items-center self-stretch border-l border-border pl-2">
+                <DeletePollButton
+                  pollId={poll.id}
+                  title={poll.title}
+                  variant="icon"
+                />
+              </div>
+            )}
+          </div>
         </Card>
       ))}
       {pollWinner && (
@@ -117,7 +129,18 @@ export default async function BookClubPage({
               </p>
             )}
           </div>
-          {club.role === "owner" && <PlanPollWinnerButton clubId={club.id} />}
+          {club.role === "owner" && (
+            <div className="flex items-center gap-2">
+              <PlanPollWinnerButton clubId={club.id} />
+              <div className="flex items-center self-stretch border-l border-border pl-2">
+                <DeletePollButton
+                  pollId={pollWinner.pollId}
+                  title="this poll"
+                  variant="icon"
+                />
+              </div>
+            </div>
+          )}
         </Card>
       )}
 

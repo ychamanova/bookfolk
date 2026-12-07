@@ -8,10 +8,13 @@ import {
 } from "@/components/polls/book-search-input";
 import { ParticipantNameField } from "@/components/polls/participant-name-field";
 import { Button } from "@/components/ui/button";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
+import { LocalTime } from "@/components/ui/local-time";
 import {
   DEFAULT_POLL_TITLE,
   MAX_POLL_OPTIONS,
+  MAX_POLL_TIMES,
   MAX_POLL_TITLE_LENGTH,
   MIN_POLL_OPTIONS,
 } from "@/lib/polls/constants";
@@ -42,6 +45,17 @@ export function NewPollForm({
   // when the server returns a validation error.
   const [title, setTitle] = useState("");
   const filled = books.filter((book) => book.title.trim());
+  // Suggested meeting times, as ISO strings, earliest first.
+  const [times, setTimes] = useState<string[]>([]);
+  const [draftTime, setDraftTime] = useState<Date | null>(null);
+  function addTime() {
+    if (!draftTime) return;
+    const iso = draftTime.toISOString();
+    setTimes((current) =>
+      current.includes(iso) ? current : [...current, iso].sort(),
+    );
+    setDraftTime(null);
+  }
 
   return (
     <form action={action} className="mt-6 flex flex-col gap-5">
@@ -126,6 +140,60 @@ export function NewPollForm({
           >
             Add another book
           </Button>
+        )}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1.5 text-sm font-medium">
+          Meeting times to vote on{" "}
+          <span className="text-muted-foreground">(optional)</span>
+        </legend>
+        <p className="-mt-1 text-xs text-muted-foreground">
+          Everyone ticks the times they can make. The most popular one becomes
+          the meeting time for the winning book.
+        </p>
+        {times.length > 0 && (
+          <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+            {times.map((iso) => (
+              <li
+                key={iso}
+                className="flex items-center justify-between gap-3 px-3 py-2 text-sm"
+              >
+                <LocalTime iso={iso} />
+                <input type="hidden" name="time" value={iso} />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={() =>
+                    setTimes((current) => current.filter((t) => t !== iso))
+                  }
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {times.length < MAX_POLL_TIMES && (
+          <div className="flex gap-2">
+            <div className="min-w-0 flex-1">
+              <DateTimePicker
+                value={draftTime}
+                onChange={setDraftTime}
+                placeholder="Suggest a date and time"
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!draftTime}
+              onClick={addTime}
+            >
+              Add time
+            </Button>
+          </div>
         )}
       </fieldset>
 

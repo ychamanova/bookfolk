@@ -10,9 +10,15 @@ import {
   clubMeetings,
   meetingEntries,
   meetingRsvps,
+  meetingTimeOptions,
+  meetingTimeVotes,
   shelfBooks,
 } from "@/lib/db/schema";
-import { getWinningBookForClub } from "@/lib/polls/data";
+import {
+  getPollTimes,
+  getWinningBookForClub,
+  pickWinningTime,
+} from "@/lib/polls/data";
 
 export type RsvpStatus = "going" | "not_going";
 export type EntryKind = "question" | "item";
@@ -159,6 +165,7 @@ export async function getClubBook(clubId: string, meetingId: string) {
       author: clubMeetings.author,
       coverId: clubMeetings.coverId,
       startsAt: clubMeetings.startsAt,
+      timeLocked: clubMeetings.timeLocked,
       place: clubMeetings.place,
     })
     .from(clubMeetings)
@@ -210,7 +217,8 @@ export async function getMeetingPlan(clubId: string, meetingId: string) {
   return { people, rsvps, entries };
 }
 
-// Callers check that the user owns the club.
+// Callers check that the user owns the club. A time set by hand is kept
+// (locked) over the vote; clearing it goes back to following the vote.
 export async function setMeetingDetails(
   clubId: string,
   meetingId: string,
@@ -218,10 +226,174 @@ export async function setMeetingDetails(
 ) {
   const updated = await db
     .update(clubMeetings)
-    .set(details)
+    .set({ ...details, timeLocked: details.startsAt !== null })
     .where(inClub(clubId, meetingId))
     .returning({ id: clubMeetings.id });
+  if (updated.length > 0 && details.startsAt === null) {
+    await syncVotedTime(meetingId);
+  }
   return updated.length > 0;
+}
+
+// Owner: drop a hand-set time and use the most-voted time again.
+export async function followTimeVote(clubId: string, meetingId: string) {
+  const updated = await db
+    .update(clubMeetings)
+    .set({ timeLocked: false })
+    .where(inClub(clubId, meetingId))
+    .returning({ id: clubMeetings.id });
+  if (updated.length > 0) await syncVotedTime(meetingId);
+  return updated.length > 0;
+}
+
+// Unless the owner has set the time by hand, the meeting time is the
+// proposed time with the most votes (earliest on a tie), or none.
+async function syncVotedTime(meetingId: string) {
+  const [winner] = await db
+    .select({ startsAt: meetingTimeOptions.startsAt })
+    .from(meetingTimeOptions)
+    .leftJoin(
+      meetingTimeVotes,
+      eq(meetingTimeVotes.optionId, meetingTimeOptions.id),
+    )
+    .where(eq(meetingTimeOptions.meetingId, meetingId))
+    .groupBy(meetingTimeOptions.id)
+    .orderBy(
+      desc(sql`count(${meetingTimeVotes.userId})`),
+      asc(meetingTimeOptions.startsAt),
+    )
+    .limit(1);
+  await db
+    .update(clubMeetings)
+    .set({ startsAt: winner?.startsAt ?? null })
+    .where(
+      and(eq(clubMeetings.id, meetingId), eq(clubMeetings.timeLocked, false)),
+    );
+}
+
+// Proposed times with their voters, earliest first.
+export async function getTimeOptions(meetingId: string) {
+  const [options, votes] = await Promise.all([
+    db
+      .select({
+        id: meetingTimeOptions.id,
+        startsAt: meetingTimeOptions.startsAt,
+        proposedBy: meetingTimeOptions.proposedBy,
+      })
+      .from(meetingTimeOptions)
+      .where(eq(meetingTimeOptions.meetingId, meetingId))
+      .orderBy(asc(meetingTimeOptions.startsAt)),
+    db
+      .select({
+        optionId: meetingTimeVotes.optionId,
+        userId: meetingTimeVotes.userId,
+        name: authUsers.name,
+      })
+      .from(meetingTimeVotes)
+      .innerJoin(
+        meetingTimeOptions,
+        eq(meetingTimeOptions.id, meetingTimeVotes.optionId),
+      )
+      .innerJoin(authUsers, eq(authUsers.id, meetingTimeVotes.userId))
+      .where(eq(meetingTimeOptions.meetingId, meetingId))
+      .orderBy(asc(authUsers.name)),
+  ]);
+  return options.map((option) => ({
+    ...option,
+    voters: votes.filter((vote) => vote.optionId === option.id),
+  }));
+}
+
+// Callers check membership. Proposing a time also votes for it; proposing
+// one that's already there just adds your vote.
+export async function proposeTime(
+  meetingId: string,
+  userId: string,
+  startsAt: string,
+) {
+  await db.transaction(async (tx) => {
+    const [created] = await tx
+      .insert(meetingTimeOptions)
+      .values({ meetingId, startsAt, proposedBy: userId })
+      .onConflictDoNothing()
+      .returning({ id: meetingTimeOptions.id });
+    const optionId =
+      created?.id ??
+      (
+        await tx
+          .select({ id: meetingTimeOptions.id })
+          .from(meetingTimeOptions)
+          .where(
+            and(
+              eq(meetingTimeOptions.meetingId, meetingId),
+              eq(meetingTimeOptions.startsAt, startsAt),
+            ),
+          )
+      )[0]?.id;
+    if (!optionId) throw new Error("Time option insert returned no row");
+    await tx
+      .insert(meetingTimeVotes)
+      .values({ optionId, userId })
+      .onConflictDoNothing();
+  });
+  await syncVotedTime(meetingId);
+}
+
+// Callers check membership. Adds or removes your vote for one time.
+export async function setTimeVote(
+  meetingId: string,
+  optionId: string,
+  userId: string,
+  canMake: boolean,
+) {
+  const [option] = await db
+    .select({ id: meetingTimeOptions.id })
+    .from(meetingTimeOptions)
+    .where(
+      and(
+        eq(meetingTimeOptions.id, optionId),
+        eq(meetingTimeOptions.meetingId, meetingId),
+      ),
+    );
+  if (!option) return false;
+  if (canMake) {
+    await db
+      .insert(meetingTimeVotes)
+      .values({ optionId, userId })
+      .onConflictDoNothing();
+  } else {
+    await db
+      .delete(meetingTimeVotes)
+      .where(
+        and(
+          eq(meetingTimeVotes.optionId, optionId),
+          eq(meetingTimeVotes.userId, userId),
+        ),
+      );
+  }
+  await syncVotedTime(meetingId);
+  return true;
+}
+
+// Whoever proposed a time can remove it; the owner can remove any.
+export async function deleteTimeOption(
+  meetingId: string,
+  optionId: string,
+  userId: string,
+  isOwner: boolean,
+) {
+  const deleted = await db
+    .delete(meetingTimeOptions)
+    .where(
+      and(
+        eq(meetingTimeOptions.id, optionId),
+        eq(meetingTimeOptions.meetingId, meetingId),
+        isOwner ? undefined : eq(meetingTimeOptions.proposedBy, userId),
+      ),
+    )
+    .returning({ id: meetingTimeOptions.id });
+  if (deleted.length > 0) await syncVotedTime(meetingId);
+  return deleted.length > 0;
 }
 
 // Callers check that the user belongs to the club and that the meeting is
@@ -268,4 +440,58 @@ export async function deleteMeetingEntry(
     )
     .returning({ id: meetingEntries.id });
   return deleted.length > 0;
+}
+
+// Carries a book poll's suggested times over to the winning book's meeting,
+// with the votes of everyone who voted signed in, so the meeting starts with
+// the winning time. Skipped if the meeting already has times or a time the
+// owner set by hand.
+export async function seedMeetingTimesFromPoll(
+  meetingId: string,
+  pollId: string,
+  ownerId: string,
+) {
+  const [meeting] = await db
+    .select({ timeLocked: clubMeetings.timeLocked })
+    .from(clubMeetings)
+    .where(eq(clubMeetings.id, meetingId));
+  if (!meeting || meeting.timeLocked) return;
+  const [existing] = await db
+    .select({ id: meetingTimeOptions.id })
+    .from(meetingTimeOptions)
+    .where(eq(meetingTimeOptions.meetingId, meetingId))
+    .limit(1);
+  if (existing) return;
+
+  const pollTimes = await getPollTimes(pollId);
+  if (pollTimes.length === 0) return;
+  await db.transaction(async (tx) => {
+    for (const time of pollTimes) {
+      const [option] = await tx
+        .insert(meetingTimeOptions)
+        .values({ meetingId, startsAt: time.startsAt, proposedBy: ownerId })
+        .onConflictDoNothing()
+        .returning({ id: meetingTimeOptions.id });
+      const voters = [...new Set(time.voterUserIds)];
+      if (option && voters.length > 0) {
+        await tx
+          .insert(meetingTimeVotes)
+          .values(voters.map((userId) => ({ optionId: option.id, userId })))
+          .onConflictDoNothing();
+      }
+    }
+  });
+  // Start on the poll's winning time, counting every voter (including any
+  // who weren't signed in). Later votes on the meeting page take over.
+  const winner = pickWinningTime(pollTimes);
+  if (winner) {
+    await db
+      .update(clubMeetings)
+      .set({ startsAt: winner.startsAt })
+      .where(
+        and(eq(clubMeetings.id, meetingId), eq(clubMeetings.timeLocked, false)),
+      );
+  } else {
+    await syncVotedTime(meetingId);
+  }
 }

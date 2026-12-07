@@ -5,6 +5,7 @@ import { submitBallotAction } from "@/app/(public)/plan/actions";
 import { BookCover } from "@/components/polls/book-cover";
 import { ParticipantNameField } from "@/components/polls/participant-name-field";
 import { Button } from "@/components/ui/button";
+import { LocalTime } from "@/components/ui/local-time";
 import { MAX_SCORE } from "@/lib/polls/tally";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +25,13 @@ export function BallotForm({
   defaultScores,
   hasVoted,
   accountName,
+  times = [],
+  defaultTimes = [],
 }: {
+  /** Suggested meeting times to tick. */
+  times?: { id: string; startsAt: string }[];
+  /** Times this voter already ticked. */
+  defaultTimes?: string[];
   /** Signed in: votes under the account's name, so none is asked for. */
   accountName?: string;
   pollId: string;
@@ -122,6 +129,32 @@ export function BallotForm({
           );
         })}
       </ul>
+
+      {times.length > 0 && (
+        <fieldset className="flex flex-col gap-2 rounded-xl border border-border bg-background/60 p-3">
+          <legend className="px-1 text-sm font-medium">
+            When can you meet?{" "}
+            <span className="font-normal text-muted-foreground">
+              Tick every time that works.
+            </span>
+          </legend>
+          {times.map((time) => (
+            <label
+              key={time.id}
+              className="flex cursor-pointer items-center gap-3 rounded-md px-1 py-1.5 text-sm hover:bg-muted/50"
+            >
+              <input
+                type="checkbox"
+                name="time"
+                value={time.id}
+                defaultChecked={defaultTimes.includes(time.id)}
+                className="size-4 accent-foreground"
+              />
+              <LocalTime iso={time.startsAt} />
+            </label>
+          ))}
+        </fieldset>
+      )}
 
       {state.error && (
         <p role="alert" className="text-sm text-destructive">

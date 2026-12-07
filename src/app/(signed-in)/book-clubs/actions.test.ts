@@ -27,6 +27,7 @@ vi.mock("@/lib/meetings", () => ({
   addClubBook: vi.fn(),
   deleteClubBook: vi.fn(),
   getUnplannedPollWinner: vi.fn(),
+  seedMeetingTimesFromPoll: vi.fn(),
 }));
 vi.mock("@/lib/book-clubs", () => ({
   acceptBookClubInvitation: vi.fn(),

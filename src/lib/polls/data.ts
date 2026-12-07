@@ -6,6 +6,7 @@ import {
   count,
   desc,
   eq,
+  inArray,
   isNotNull,
   isNull,
   max,
@@ -19,6 +20,8 @@ import {
   pollParticipants as participants,
   pollOptions,
   polls,
+  pollTimeOptions,
+  pollTimeVotes,
   pollScores as scores,
 } from "@/lib/db/schema";
 import {
@@ -45,6 +48,8 @@ export async function createPoll(input: {
   club?: { id: string; ownerId: string };
   /** A signed-in organizer: the poll is tied to their account. */
   organizerUserId?: string | null;
+  /** Suggested meeting times (ISO), voted on alongside the books. */
+  times?: string[];
 }) {
   const token = newToken();
   const pollId = await db.transaction(async (tx) => {
@@ -66,6 +71,12 @@ export async function createPoll(input: {
         position,
       })),
     );
+    if (input.times?.length) {
+      await tx
+        .insert(pollTimeOptions)
+        .values(input.times.map((startsAt) => ({ pollId: poll.id, startsAt })))
+        .onConflictDoNothing();
+    }
     await tx.insert(participants).values({
       pollId: poll.id,
       displayName: input.organizerName,
@@ -157,7 +168,7 @@ export async function getPollView(
   const [poll] = await db.select().from(polls).where(eq(polls.id, pollId));
   if (!poll) return null;
 
-  const [options, people] = await Promise.all([
+  const [options, people, timeOptions] = await Promise.all([
     db
       .select()
       .from(pollOptions)
@@ -176,9 +187,15 @@ export async function getPollView(
       .from(participants)
       .where(eq(participants.pollId, pollId))
       .orderBy(asc(participants.createdAt)),
+    getPollTimes(pollId),
   ]);
 
   const viewerRow = findViewer(people, tokenHash, userId);
+  const viewerTimes = viewerRow
+    ? timeOptions
+        .filter((option) => option.voterIds.includes(viewerRow.id))
+        .map((option) => option.id)
+    : [];
   const viewerScores: Ballot = {};
   if (viewerRow) {
     const rows = await db
@@ -219,9 +236,20 @@ export async function getPollView(
           voted: viewerRow.votedAt !== null,
           linked: viewerRow.userId !== null,
           scores: viewerScores,
+          times: viewerTimes,
         }
       : null,
     results,
+    // Who picked which time stays private; counts show once voting closes.
+    times: timeOptions.map((option) => ({
+      id: option.id,
+      startsAt: option.startsAt,
+      votes: poll.status === "closed" ? option.voterIds.length : null,
+    })),
+    winningTimeId:
+      poll.status === "closed"
+        ? (pickWinningTime(timeOptions)?.id ?? null)
+        : null,
   };
 }
 
@@ -236,6 +264,8 @@ export async function submitBallot(input: {
   userId?: string | null;
   displayName: string;
   scores: Ballot;
+  /** Ids of the suggested times this voter can make. */
+  times?: string[];
 }): Promise<BallotResult> {
   return db.transaction(async (tx) => {
     // Locking the poll serializes ballots against closing and the voter cap.
@@ -312,6 +342,27 @@ export async function submitBallot(input: {
     await tx
       .insert(scores)
       .values(values.map((value) => ({ ...value, participantId })));
+
+    // Replace this voter's times with the ones they ticked (this poll's only).
+    await tx
+      .delete(pollTimeVotes)
+      .where(eq(pollTimeVotes.participantId, participantId));
+    if (input.times?.length) {
+      const valid = await tx
+        .select({ id: pollTimeOptions.id })
+        .from(pollTimeOptions)
+        .where(
+          and(
+            eq(pollTimeOptions.pollId, input.pollId),
+            inArray(pollTimeOptions.id, input.times),
+          ),
+        );
+      if (valid.length > 0) {
+        await tx
+          .insert(pollTimeVotes)
+          .values(valid.map(({ id }) => ({ participantId, timeOptionId: id })));
+      }
+    }
     return { token };
   });
 }
@@ -363,6 +414,41 @@ export async function closePoll(
       })
       .where(eq(polls.id, pollId));
     return {};
+  });
+}
+
+// Deletes a poll with its books, ballots and times (ON DELETE CASCADE). Only
+// the organizer can: by account (club owners) or by their cookie/resume key.
+// Returns the poll's club, if any, so the caller can refresh it.
+export async function deletePoll(
+  pollId: string,
+  tokenHash: string | null,
+  userId: string | null = null,
+): Promise<{ error: string } | { clubId: string | null }> {
+  if (!tokenHash && !userId) {
+    return { error: "Only the organizer can delete this poll." };
+  }
+  return db.transaction(async (tx) => {
+    const [poll] = await tx
+      .select({ clubId: polls.clubId })
+      .from(polls)
+      .where(eq(polls.id, pollId))
+      .for("update");
+    if (!poll) return { error: "This poll no longer exists." };
+    const people = await tx
+      .select({
+        tokenHash: participants.tokenHash,
+        resumeKeyHash: participants.resumeKeyHash,
+        userId: participants.userId,
+        role: participants.role,
+      })
+      .from(participants)
+      .where(viewerCandidates(pollId, tokenHash, userId));
+    if (findViewer(people, tokenHash, userId)?.role !== "organizer") {
+      return { error: "Only the organizer can delete this poll." };
+    }
+    await tx.delete(polls).where(eq(polls.id, pollId));
+    return { clubId: poll.clubId };
   });
 }
 
@@ -559,6 +645,7 @@ export async function getWinningBookForClub(clubId: string) {
       coverId: pollOptions.coverId,
       openLibraryKey: pollOptions.openLibraryKey,
       at: polls.closedAt,
+      pollId: polls.id,
     })
     .from(polls)
     .innerJoin(pollOptions, eq(pollOptions.id, polls.winnerOptionId))
@@ -616,4 +703,46 @@ export async function getPollVersion(pollId: string) {
     .where(eq(polls.id, pollId))
     .groupBy(polls.id);
   return row ? `${row.status}:${row.participants}:${row.lastVote ?? ""}` : null;
+}
+
+// A poll's suggested times, earliest first, with the participants who can
+// make each.
+export async function getPollTimes(pollId: string) {
+  const [options, votes] = await Promise.all([
+    db
+      .select({ id: pollTimeOptions.id, startsAt: pollTimeOptions.startsAt })
+      .from(pollTimeOptions)
+      .where(eq(pollTimeOptions.pollId, pollId))
+      .orderBy(asc(pollTimeOptions.startsAt)),
+    db
+      .select({
+        timeOptionId: pollTimeVotes.timeOptionId,
+        participantId: pollTimeVotes.participantId,
+        userId: participants.userId,
+      })
+      .from(pollTimeVotes)
+      .innerJoin(participants, eq(participants.id, pollTimeVotes.participantId))
+      .where(eq(participants.pollId, pollId)),
+  ]);
+  return options.map((option) => {
+    const mine = votes.filter((vote) => vote.timeOptionId === option.id);
+    return {
+      ...option,
+      voterIds: mine.map((vote) => vote.participantId),
+      // Accounts that voted, for carrying votes over to the club's meeting.
+      voterUserIds: mine.flatMap((vote) => (vote.userId ? [vote.userId] : [])),
+    };
+  });
+}
+
+// Most votes wins; options arrive earliest first, so ties go to the earliest.
+export function pickWinningTime<T extends { voterIds: string[] }>(
+  options: T[],
+): T | null {
+  let best: T | null = null;
+  for (const option of options) {
+    if (option.voterIds.length === 0) continue;
+    if (!best || option.voterIds.length > best.voterIds.length) best = option;
+  }
+  return best;
 }

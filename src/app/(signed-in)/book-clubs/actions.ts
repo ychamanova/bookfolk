@@ -19,6 +19,7 @@ import {
   addClubBook,
   deleteClubBook,
   getUnplannedPollWinner,
+  seedMeetingTimesFromPoll,
 } from "@/lib/meetings";
 import { isUuid } from "@/lib/uuid";
 
@@ -97,7 +98,7 @@ async function ownedClubFrom(formData: FormData) {
   if (club?.role !== "owner") {
     return { error: "Only the club owner can change the club’s books." };
   }
-  return { club };
+  return { club, userId: user.id };
 }
 
 function refreshClub(clubId: string) {
@@ -149,6 +150,7 @@ export async function planPollWinnerAction(
       openLibraryKey: winner.openLibraryKey,
       coverId: winner.coverId,
     });
+    await seedMeetingTimesFromPoll(meetingId, winner.pollId, owned.userId);
   } catch (error) {
     logFailure("plan poll winner", error);
     return { error: "The book could not be added. Please try again." };

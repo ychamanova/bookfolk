@@ -14,6 +14,7 @@ import {
   DEFAULT_POLL_TITLE,
   MAX_DISPLAY_NAME_LENGTH,
   MAX_POLL_OPTIONS,
+  MAX_POLL_TIMES,
   MAX_POLL_TITLE_LENGTH,
   MIN_POLL_OPTIONS,
 } from "@/lib/polls/constants";
@@ -21,6 +22,7 @@ import {
   claimPoll,
   closePoll,
   createPoll,
+  deletePoll,
   type NewPollOption,
   rotateOrganizerResumeKey,
   submitBallot,
@@ -82,6 +84,22 @@ function parseBooks(raw: string): NewPollOption[] | string {
   return books;
 }
 
+// Suggested meeting times arrive as ISO strings; keep future ones, deduped.
+function parseTimes(formData: FormData): string[] | string {
+  const times = new Set<string>();
+  for (const value of formData.getAll("time")) {
+    const date = new Date(String(value));
+    if (Number.isNaN(date.getTime())) continue;
+    if (date.getTime() < Date.now())
+      return "Suggested times must be in the future.";
+    times.add(date.toISOString());
+  }
+  if (times.size > MAX_POLL_TIMES) {
+    return `Suggest up to ${MAX_POLL_TIMES} times.`;
+  }
+  return [...times];
+}
+
 export async function createPollAction(
   _previous: PollActionState,
   formData: FormData,
@@ -99,6 +117,8 @@ export async function createPollAction(
   if ("error" in parsedName) return { error: parsedName.error };
   const books = parseBooks(String(formData.get("books") ?? ""));
   if (typeof books === "string") return { error: books };
+  const times = parseTimes(formData);
+  if (typeof times === "string") return { error: times };
 
   // A poll for an existing club: only its owner can start one.
   let club: { id: string; ownerId: string } | undefined;
@@ -120,6 +140,7 @@ export async function createPollAction(
       options: books,
       club,
       organizerUserId: account?.id ?? null,
+      times,
     });
     pollId = created.pollId;
     await setParticipantCookie(pollId, created.token);
@@ -164,6 +185,7 @@ export async function submitBallotAction(
       userId: account?.id ?? null,
       displayName: parsedName.name,
       scores,
+      times: formData.getAll("time").map(String).filter(isUuid),
     });
     if ("error" in result) return { error: result.error };
     if (result.token) await setParticipantCookie(pollId, result.token);
@@ -198,6 +220,32 @@ export async function closePollAction(
 
 // The "checkout" step: remember which poll to come back to, then sign in.
 // Only the poll id is stored, so the return path can't become an open redirect.
+export async function deletePollAction(
+  _previous: PollActionState,
+  formData: FormData,
+): Promise<PollActionState> {
+  const pollId = String(formData.get("pollId") ?? "");
+  if (!isUuid(pollId)) return { error: "Invalid poll." };
+  let clubId: string | null;
+  try {
+    const result = await deletePoll(
+      pollId,
+      await getParticipantTokenHash(pollId),
+      (await getActionPollAccount())?.id ?? null,
+    );
+    if ("error" in result) return result;
+    clubId = result.clubId;
+  } catch (error) {
+    logFailure("delete", error);
+    return { error: "The poll could not be deleted. Please try again." };
+  }
+  if (clubId) {
+    revalidatePath(`/book-clubs/${clubId}`, "layout");
+    redirect(`/book-clubs/${clubId}`);
+  }
+  redirect("/plan");
+}
+
 export async function continueToClubAction(formData: FormData) {
   const pollId = String(formData.get("pollId") ?? "");
   if (!isUuid(pollId)) redirect("/plan");

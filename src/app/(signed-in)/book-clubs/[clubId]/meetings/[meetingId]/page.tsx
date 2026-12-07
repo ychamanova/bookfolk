@@ -9,12 +9,13 @@ import {
   RemoveEntryButton,
   RsvpChoice,
 } from "@/components/meetings/meeting-forms";
+import { TimePoll } from "@/components/meetings/time-poll";
 import { BookCover } from "@/components/polls/book-cover";
 import { AppPage } from "@/components/ui/app-page";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
 import { getBookClubForUser } from "@/lib/book-clubs";
-import { getClubBook, getMeetingPlan } from "@/lib/meetings";
+import { getClubBook, getMeetingPlan, getTimeOptions } from "@/lib/meetings";
 import { cn } from "@/lib/utils";
 import { isUuid } from "@/lib/uuid";
 
@@ -69,7 +70,10 @@ export default async function MeetingPage({
   // A deleted meeting sends you back to the club.
   if (!book) redirect(`/book-clubs/${clubId}`);
 
-  const { people, rsvps, entries } = await getMeetingPlan(clubId, book.id);
+  const [{ people, rsvps, entries }, timeOptions] = await Promise.all([
+    getMeetingPlan(clubId, book.id),
+    getTimeOptions(book.id),
+  ]);
   const isOwner = club.role === "owner";
   const statusOf = new Map(rsvps.map((rsvp) => [rsvp.userId, rsvp.status]));
   const going = people.filter((p) => statusOf.get(p.id) === "going");
@@ -125,6 +129,7 @@ export default async function MeetingPage({
               startsAt={book.startsAt}
               place={book.place}
               canEdit={isOwner}
+              fromVote={!book.timeLocked && book.startsAt !== null}
             />
             {book.startsAt && (
               <AddToCalendar
@@ -148,6 +153,17 @@ export default async function MeetingPage({
           <RsvpChoice clubId={club.id} meetingId={book.id} status={myStatus} />
         </div>
       </section>
+
+      <Panel title="When can everyone make it?" count={timeOptions.length}>
+        <TimePoll
+          clubId={club.id}
+          meetingId={book.id}
+          options={timeOptions}
+          userId={user.id}
+          isOwner={isOwner}
+          timeLocked={book.timeLocked}
+        />
+      </Panel>
 
       <Panel title="Who’s coming" count={going.length}>
         <div className="grid gap-5 sm:grid-cols-3">

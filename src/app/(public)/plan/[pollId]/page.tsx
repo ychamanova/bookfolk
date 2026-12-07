@@ -7,16 +7,19 @@ import { BallotForm } from "@/components/polls/ballot-form";
 import { BookCover } from "@/components/polls/book-cover";
 import { ClearParamNotice } from "@/components/polls/clear-param-notice";
 import { ClosePollButton } from "@/components/polls/close-poll-button";
+import { DeletePollButton } from "@/components/polls/delete-poll-button";
 import { JoinClubForm } from "@/components/polls/join-club-form";
 import { OrganizerLink } from "@/components/polls/organizer-link";
 import { ShareLink } from "@/components/polls/share-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { LocalTime } from "@/components/ui/local-time";
 import { PageContainer } from "@/components/ui/page-container";
 import { getPollAccount, type PollAccount } from "@/lib/polls/account";
 import { getPollVersion, getPollView, type PollView } from "@/lib/polls/data";
 import { MAX_SCORE } from "@/lib/polls/tally";
 import { getParticipantTokenHash } from "@/lib/polls/token";
+import { cn } from "@/lib/utils";
 import { isUuid } from "@/lib/uuid";
 
 export const dynamic = "force-dynamic";
@@ -130,6 +133,8 @@ function OpenPoll({
           defaultScores={viewer?.scores ?? {}}
           hasVoted={viewer?.voted ?? false}
           accountName={accountName}
+          times={poll.times}
+          defaultTimes={viewer?.times ?? []}
         />
       </Card>
 
@@ -165,6 +170,9 @@ function OpenPoll({
             <p className="text-center text-xs text-muted-foreground">
               Close voting once everyone has voted.
             </p>
+            <div className="text-center">
+              <DeletePollButton pollId={poll.id} title={poll.title} />
+            </div>
           </div>
         ) : (
           <p className="mt-4 text-sm text-muted-foreground">
@@ -259,6 +267,40 @@ function ClosedPoll({
         </ol>
       </Card>
 
+      {poll.times.length > 0 && (
+        <Card size="compact">
+          <h2 className="text-lg font-semibold">Meeting time</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {poll.winningTimeId
+              ? "The time most people can make. It becomes the meeting time for the winning book."
+              : "Nobody ticked a time, so the club will pick one later."}
+          </p>
+          <ul className="mt-4 flex flex-col divide-y divide-border">
+            {poll.times.map((time) => (
+              <li
+                key={time.id}
+                className={cn(
+                  "flex items-center justify-between gap-3 py-2 text-sm",
+                  time.id === poll.winningTimeId && "font-semibold",
+                )}
+              >
+                <span className="flex items-center gap-2">
+                  <LocalTime iso={time.startsAt} />
+                  {time.id === poll.winningTimeId && (
+                    <span className="text-[11px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
+                      Chosen
+                    </span>
+                  )}
+                </span>
+                <span className="text-muted-foreground">
+                  {time.votes} can make it
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <Card size="compact" className="text-center">
         <NextStep
           poll={poll}
@@ -267,6 +309,11 @@ function ClosedPoll({
           account={account}
         />
       </Card>
+      {isOrganizer && (
+        <div className="text-center">
+          <DeletePollButton pollId={poll.id} title={poll.title} />
+        </div>
+      )}
     </>
   );
 }

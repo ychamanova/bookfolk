@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -389,6 +390,9 @@ export const clubMeetings = pgTable(
     openLibraryKey: text("open_library_key"),
     coverId: integer("cover_id"),
     startsAt: timestamp("starts_at", { withTimezone: true, mode: "string" }),
+    // True once the owner sets the time by hand. Until then startsAt follows
+    // the most-voted proposed time.
+    timeLocked: boolean("time_locked").default(false).notNull(),
     place: text("place"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
       .defaultNow()
@@ -476,5 +480,113 @@ export const meetingEntries = pgTable(
       sql`char_length(${table.body}) BETWEEN 1 AND 500`,
     ),
     index("meeting_entries_meeting_idx").on(table.meetingId),
+  ],
+);
+
+// Times members propose for a meeting. Everyone votes for each time they can
+// make; the most votes (earliest on a tie) becomes the meeting time.
+export const meetingTimeOptions = pgTable(
+  "meeting_time_options",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    meetingId: uuid("meeting_id").notNull(),
+    startsAt: timestamp("starts_at", {
+      withTimezone: true,
+      mode: "string",
+    }).notNull(),
+    proposedBy: uuid("proposed_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "meeting_time_options_meeting_id_fkey",
+      columns: [table.meetingId],
+      foreignColumns: [clubMeetings.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "meeting_time_options_proposed_by_fkey",
+      columns: [table.proposedBy],
+      foreignColumns: [authUsers.id],
+    }).onDelete("cascade"),
+    uniqueIndex("meeting_time_options_meeting_time_unique").on(
+      table.meetingId,
+      table.startsAt,
+    ),
+  ],
+);
+
+export const meetingTimeVotes = pgTable(
+  "meeting_time_votes",
+  {
+    optionId: uuid("option_id").notNull(),
+    userId: uuid("user_id").notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: "meeting_time_votes_pkey",
+      columns: [table.optionId, table.userId],
+    }),
+    foreignKey({
+      name: "meeting_time_votes_option_id_fkey",
+      columns: [table.optionId],
+      foreignColumns: [meetingTimeOptions.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "meeting_time_votes_user_id_fkey",
+      columns: [table.userId],
+      foreignColumns: [authUsers.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+// Meeting times suggested when a book poll is created. Voters tick every time
+// they can make; the most ticks (earliest on a tie) is carried over to the
+// winning book's meeting.
+export const pollTimeOptions = pgTable(
+  "poll_time_options",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    pollId: uuid("poll_id").notNull(),
+    startsAt: timestamp("starts_at", {
+      withTimezone: true,
+      mode: "string",
+    }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "poll_time_options_poll_id_fkey",
+      columns: [table.pollId],
+      foreignColumns: [polls.id],
+    }).onDelete("cascade"),
+    uniqueIndex("poll_time_options_poll_time_unique").on(
+      table.pollId,
+      table.startsAt,
+    ),
+  ],
+);
+
+export const pollTimeVotes = pgTable(
+  "poll_time_votes",
+  {
+    participantId: uuid("participant_id").notNull(),
+    timeOptionId: uuid("time_option_id").notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: "poll_time_votes_pkey",
+      columns: [table.participantId, table.timeOptionId],
+    }),
+    foreignKey({
+      name: "poll_time_votes_participant_id_fkey",
+      columns: [table.participantId],
+      foreignColumns: [pollParticipants.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "poll_time_votes_time_option_id_fkey",
+      columns: [table.timeOptionId],
+      foreignColumns: [pollTimeOptions.id],
+    }).onDelete("cascade"),
   ],
 );

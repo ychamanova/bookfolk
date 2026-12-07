@@ -10,3 +10,4 @@ export const OPEN_LIBRARY_KEY_PATTERN = /^\/works\/OL\d+W$/;
 
 export const coverUrl = (coverId: number, size: "S" | "M" | "L" = "M") =>
   `https://covers.openlibrary.org/b/id/${coverId}-${size}.jpg`;
+export const MAX_POLL_TIMES = 8;

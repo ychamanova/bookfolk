@@ -44,12 +44,15 @@ export function MeetingDetails({
   startsAt,
   place,
   canEdit,
+  fromVote = false,
 }: {
   clubId: string;
   meetingId: string;
   startsAt: string | null;
   place: string | null;
   canEdit: boolean;
+  /** The time is the leading proposed time, not one the owner set. */
+  fromVote?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [parts, setParts] = useState<{ day: string; time: string } | null>(
@@ -74,7 +77,19 @@ export function MeetingDetails({
   const tbd = <span className="text-muted-foreground">To be decided</span>;
   const rows = [
     { label: "Date", value: startsAt ? (parts?.day ?? "\u00a0") : tbd },
-    { label: "Time", value: startsAt ? (parts?.time ?? "\u00a0") : tbd },
+    {
+      label: "Time",
+      value: startsAt ? (
+        <>
+          {parts?.time ?? "\u00a0"}
+          {fromVote && (
+            <span className="text-muted-foreground"> · chosen by vote</span>
+          )}
+        </>
+      ) : (
+        tbd
+      ),
+    },
     { label: "Place", value: place ?? tbd },
   ];
 

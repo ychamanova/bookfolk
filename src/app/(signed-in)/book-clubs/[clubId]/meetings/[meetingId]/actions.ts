@@ -7,10 +7,14 @@ import { collapseWhitespace, logActionFailure, readField } from "@/lib/form";
 import {
   addMeetingEntry,
   deleteMeetingEntry,
+  deleteTimeOption,
   type EntryKind,
+  followTimeVote,
   getClubBook,
+  proposeTime,
   setMeetingDetails,
   setRsvp,
+  setTimeVote,
 } from "@/lib/meetings";
 import { isUuid } from "@/lib/uuid";
 
@@ -149,5 +153,93 @@ export async function removeEntry(
     return { error: "That could not be removed. Please try again." };
   }
   if (!removed) return { error: "You can only remove your own entries." };
+  return done(club.id);
+}
+
+export async function proposeTimeAction(
+  _previous: MeetingActionState,
+  formData: FormData,
+): Promise<MeetingActionState> {
+  const context = await loadContext(formData);
+  if ("error" in context) return context;
+  const { user, club, meeting } = context;
+  const startsAt = new Date(readField(formData, "startsAt"));
+  if (Number.isNaN(startsAt.getTime())) {
+    return { error: "Pick a date and time to propose." };
+  }
+  if (startsAt.getTime() < Date.now()) {
+    return { error: "Propose a time in the future." };
+  }
+  try {
+    await proposeTime(meeting.id, user.id, startsAt.toISOString());
+  } catch (error) {
+    logFailure("propose time", error);
+    return { error: "That time could not be added. Please try again." };
+  }
+  return done(club.id);
+}
+
+export async function timeVoteAction(
+  _previous: MeetingActionState,
+  formData: FormData,
+): Promise<MeetingActionState> {
+  const context = await loadContext(formData);
+  if ("error" in context) return context;
+  const { user, club, meeting } = context;
+  const optionId = readField(formData, "optionId");
+  if (!isUuid(optionId)) return { error: "Invalid time." };
+  const canMake = readField(formData, "canMake") === "yes";
+  try {
+    const saved = await setTimeVote(meeting.id, optionId, user.id, canMake);
+    if (!saved) return { error: "That time was removed." };
+  } catch (error) {
+    logFailure("time vote", error);
+    return { error: "Your vote could not be saved. Please try again." };
+  }
+  return done(club.id);
+}
+
+export async function removeTimeAction(
+  _previous: MeetingActionState,
+  formData: FormData,
+): Promise<MeetingActionState> {
+  const context = await loadContext(formData);
+  if ("error" in context) return context;
+  const { user, club, meeting } = context;
+  const optionId = readField(formData, "optionId");
+  if (!isUuid(optionId)) return { error: "Invalid time." };
+  let removed: boolean;
+  try {
+    removed = await deleteTimeOption(
+      meeting.id,
+      optionId,
+      user.id,
+      club.role === "owner",
+    );
+  } catch (error) {
+    logFailure("remove time", error);
+    return { error: "That time could not be removed. Please try again." };
+  }
+  if (!removed) return { error: "You can only remove times you proposed." };
+  return done(club.id);
+}
+
+// Owner: stop using a hand-set time and go with the vote.
+export async function followVoteAction(
+  _previous: MeetingActionState,
+  formData: FormData,
+): Promise<MeetingActionState> {
+  const context = await loadContext(formData);
+  if ("error" in context) return context;
+  const { club, meeting } = context;
+  if (club.role !== "owner") {
+    return { error: "Only the club owner can change the meeting time." };
+  }
+  try {
+    await followTimeVote(club.id, meeting.id);
+  } catch (error) {
+    logFailure("follow vote", error);
+    return { error: "That could not be saved. Please try again." };
+  }
   return done(club.id);
 }

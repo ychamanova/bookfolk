@@ -23,6 +23,10 @@ export default defineConfig({
     "club_meetings",
     "meeting_rsvps",
     "meeting_entries",
+    "meeting_time_options",
+    "meeting_time_votes",
+    "poll_time_options",
+    "poll_time_votes",
   ],
   dbCredentials: { url: directDatabaseUrl() },
 });
