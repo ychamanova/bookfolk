@@ -3,9 +3,8 @@
 import { useActionState, useState } from "react";
 import { submitBallotAction } from "@/app/(public)/plan/actions";
 import { BookCover } from "@/components/polls/book-cover";
+import { ParticipantNameField } from "@/components/polls/participant-name-field";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { MAX_DISPLAY_NAME_LENGTH } from "@/lib/polls/constants";
 import { MAX_SCORE } from "@/lib/polls/tally";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +23,10 @@ export function BallotForm({
   defaultName,
   defaultScores,
   hasVoted,
+  accountName,
 }: {
+  /** Signed in: votes under the account's name, so none is asked for. */
+  accountName?: string;
   pollId: string;
   options: Option[];
   defaultName: string;
@@ -33,27 +35,17 @@ export function BallotForm({
 }) {
   const [state, action, pending] = useActionState(submitBallotAction, {});
   const [scores, setScores] = useState(defaultScores);
-  // Controlled so a server error doesn't wipe the typed name on form reset.
-  const [name, setName] = useState(defaultName);
   const anyScored = Object.values(scores).some((score) => score > 0);
 
   return (
     <form action={action} className="flex flex-col gap-5">
       <input type="hidden" name="pollId" value={pollId} />
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="voter-name" className="text-sm font-medium">
-          Your name
-        </label>
-        <Input
-          id="voter-name"
-          name="name"
-          required
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          autoComplete="given-name"
-          maxLength={MAX_DISPLAY_NAME_LENGTH}
-        />
-      </div>
+      <ParticipantNameField
+        id="voter-name"
+        accountName={accountName}
+        accountLabel="Voting as"
+        defaultValue={defaultName}
+      />
 
       <ul className="flex flex-col gap-3">
         {options.map((option) => {

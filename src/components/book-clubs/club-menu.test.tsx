@@ -8,6 +8,7 @@ vi.mock("@/app/(signed-in)/book-clubs/actions", () => ({
   deleteClub: vi.fn(async () => ({})),
   leaveClub: vi.fn(async () => ({})),
   inviteMember: vi.fn(async () => ({})),
+  renameClub: vi.fn(async () => ({})),
 }));
 
 async function openMenu(role: "owner" | "member") {
@@ -25,9 +26,13 @@ const itemNames = () =>
   screen.getAllByRole("menuitem").map((item) => item.textContent);
 
 describe("ClubMenu", () => {
-  it("lets owners invite members or delete the club", async () => {
+  it("lets owners invite members, rename or delete the club", async () => {
     await openMenu("owner");
-    expect(itemNames()).toEqual(["Invite members", "Delete book club"]);
+    expect(itemNames()).toEqual([
+      "Invite members",
+      "Rename book club",
+      "Delete book club",
+    ]);
   });
 
   it("lets members leave the club", async () => {
@@ -55,6 +60,19 @@ describe("ClubMenu", () => {
       await screen.findByRole("dialog", { name: "Invite a member" }),
     ).toBeTruthy();
     expect(screen.getByLabelText("Email address")).toBeTruthy();
+  });
+
+  it("opens the rename dialog with the current name filled in", async () => {
+    const user = await openMenu("owner");
+    await user.click(
+      screen.getByRole("menuitem", { name: "Rename book club" }),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "Rename book club" }),
+    ).toBeTruthy();
+    expect(
+      (screen.getByLabelText("Book club name") as HTMLInputElement).value,
+    ).toBe("Night Readers");
   });
 
   it("closes the dialog on cancel", async () => {

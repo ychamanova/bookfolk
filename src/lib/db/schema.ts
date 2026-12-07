@@ -272,3 +272,100 @@ export const pollScores = pgTable(
     index("poll_scores_option_idx").on(table.optionId),
   ],
 );
+
+// A reader's personal shelf. Each row is one book on one user's shelf, with
+// their own status, progress, rating and takeaway; notes hang off it.
+export const shelfBooks = pgTable(
+  "shelf_books",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id").notNull(),
+    title: text("title").notNull(),
+    author: text("author"),
+    openLibraryKey: text("open_library_key"),
+    coverId: integer("cover_id"),
+    status: text("status", { enum: ["want", "reading", "read"] })
+      .default("want")
+      .notNull(),
+    currentPage: integer("current_page"),
+    totalPages: integer("total_pages"),
+    rating: smallint("rating"),
+    takeaway: text("takeaway"),
+    startedAt: timestamp("started_at", { withTimezone: true, mode: "string" }),
+    finishedAt: timestamp("finished_at", {
+      withTimezone: true,
+      mode: "string",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "shelf_books_user_id_fkey",
+      columns: [table.userId],
+      foreignColumns: [authUsers.id],
+    }).onDelete("cascade"),
+    check(
+      "shelf_books_status_check",
+      sql`${table.status} IN ('want', 'reading', 'read')`,
+    ),
+    check(
+      "shelf_books_title_check",
+      sql`char_length(${table.title}) BETWEEN 1 AND 200`,
+    ),
+    check(
+      "shelf_books_rating_check",
+      sql`${table.rating} IS NULL OR ${table.rating} BETWEEN 1 AND 5`,
+    ),
+    check(
+      "shelf_books_pages_check",
+      sql`(${table.currentPage} IS NULL OR ${table.currentPage} >= 0) AND (${table.totalPages} IS NULL OR ${table.totalPages} > 0)`,
+    ),
+    check(
+      "shelf_books_takeaway_check",
+      sql`${table.takeaway} IS NULL OR char_length(${table.takeaway}) <= 5000`,
+    ),
+    // The same Open Library book can be on a shelf only once.
+    uniqueIndex("shelf_books_user_book_unique")
+      .on(table.userId, table.openLibraryKey)
+      .where(sql`${table.openLibraryKey} IS NOT NULL`),
+    index("shelf_books_user_idx").on(table.userId),
+  ],
+);
+
+export const shelfNotes = pgTable(
+  "shelf_notes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    shelfBookId: uuid("shelf_book_id").notNull(),
+    kind: text("kind", { enum: ["note", "quote"] })
+      .default("note")
+      .notNull(),
+    body: text("body").notNull(),
+    page: integer("page"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "shelf_notes_shelf_book_id_fkey",
+      columns: [table.shelfBookId],
+      foreignColumns: [shelfBooks.id],
+    }).onDelete("cascade"),
+    check("shelf_notes_kind_check", sql`${table.kind} IN ('note', 'quote')`),
+    check(
+      "shelf_notes_body_check",
+      sql`char_length(${table.body}) BETWEEN 1 AND 5000`,
+    ),
+    check(
+      "shelf_notes_page_check",
+      sql`${table.page} IS NULL OR ${table.page} >= 0`,
+    ),
+    index("shelf_notes_book_idx").on(table.shelfBookId, table.createdAt),
+  ],
+);

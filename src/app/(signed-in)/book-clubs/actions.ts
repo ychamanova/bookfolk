@@ -9,26 +9,31 @@ import {
   deleteBookClub,
   inviteToBookClub,
   leaveBookClub,
+  renameBookClub,
 } from "@/lib/book-clubs";
 import { MAX_CLUB_NAME_LENGTH } from "@/lib/club-constants";
+import { collapseWhitespace, logActionFailure, readField } from "@/lib/form";
 import { isUuid } from "@/lib/uuid";
 
 export type ClubActionState = { error?: string; success?: boolean };
 
-function readField(formData: FormData, name: string) {
-  return String(formData.get(name) ?? "").trim();
-}
-
-// Logs only the error type, never its message, which may contain user data.
-function logFailure(action: string, error: unknown) {
-  console.error(`[book-clubs] ${action} failed`, {
-    type: error instanceof Error ? error.name : "UnknownError",
-  });
-}
+const logFailure = (action: string, error: unknown) =>
+  logActionFailure("book-clubs", action, error);
 
 // The sidebar in the signed-in layout lists clubs and invitations.
 function refreshSidebar() {
   revalidatePath("/book-clubs", "layout");
+}
+
+function parseClubName(formData: FormData) {
+  const name = collapseWhitespace(readField(formData, "name"));
+  if (!name) return { error: "Enter a name for your book club." };
+  if (name.length > MAX_CLUB_NAME_LENGTH) {
+    return {
+      error: `Book club names can be up to ${MAX_CLUB_NAME_LENGTH} characters.`,
+    };
+  }
+  return { name };
 }
 
 export async function createClub(
@@ -36,13 +41,9 @@ export async function createClub(
   formData: FormData,
 ): Promise<ClubActionState> {
   const user = await requireVerifiedActionUser();
-  const name = readField(formData, "name");
-  if (!name) return { error: "Enter a name for your book club." };
-  if (name.length > MAX_CLUB_NAME_LENGTH) {
-    return {
-      error: `Book club names can be up to ${MAX_CLUB_NAME_LENGTH} characters.`,
-    };
-  }
+  const parsed = parseClubName(formData);
+  if ("error" in parsed) return parsed;
+  const { name } = parsed;
 
   let clubId: string;
   try {
@@ -53,6 +54,30 @@ export async function createClub(
   }
   refreshSidebar();
   redirect(`/book-clubs/${clubId}`);
+}
+
+export async function renameClub(
+  _previous: ClubActionState,
+  formData: FormData,
+): Promise<ClubActionState> {
+  const user = await requireVerifiedActionUser();
+  const clubId = readField(formData, "clubId");
+  if (!isUuid(clubId)) return { error: "Invalid book club." };
+  const parsed = parseClubName(formData);
+  if ("error" in parsed) return parsed;
+
+  let renamed: boolean;
+  try {
+    renamed = await renameBookClub(user.id, clubId, parsed.name);
+  } catch (error) {
+    logFailure("rename", error);
+    return { error: "The book club could not be renamed. Please try again." };
+  }
+  if (!renamed) {
+    return { error: "Only the club owner can rename this book club." };
+  }
+  refreshSidebar();
+  return { success: true };
 }
 
 export async function inviteMember(

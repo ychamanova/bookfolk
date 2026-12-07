@@ -3,6 +3,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import {
   BookOpen01Icon,
+  Bookshelf01Icon,
   Cancel01Icon,
   Logout01Icon,
   Mail01Icon,
@@ -13,6 +14,7 @@ import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Logo } from "@/components/nav/logo";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/auth/actions";
 import { cn } from "@/lib/utils";
@@ -68,13 +70,7 @@ function SidebarContent({
 
   return (
     <>
-      <Link
-        href="/book-clubs"
-        onNavigate={onNavigate}
-        className="w-fit rounded-md text-xl font-bold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-      >
-        bookfolk.
-      </Link>
+      <Logo onNavigate={onNavigate} />
       <nav aria-label="Main navigation" className="mt-10">
         <ul className="space-y-2">
           <li>
@@ -115,6 +111,17 @@ function SidebarContent({
               className={topLevel}
             >
               Invited{invitationCount > 0 && ` (${invitationCount})`}
+            </NavLink>
+          </li>
+          <li>
+            <NavLink
+              href="/shelf"
+              icon={Bookshelf01Icon}
+              active={pathname.startsWith("/shelf")}
+              onNavigate={onNavigate}
+              className={topLevel}
+            >
+              My shelf
             </NavLink>
           </li>
           <li>
@@ -186,10 +193,8 @@ export function AppSidebar({ user, clubs, invitationCount }: SidebarData) {
           invitationCount={invitationCount}
         />
       </aside>
-      <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar px-4 text-sidebar-foreground md:hidden">
-        <Link href="/book-clubs" className="text-xl font-bold tracking-tight">
-          bookfolk.
-        </Link>
+      <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar px-6 text-sidebar-foreground md:hidden">
+        <Logo />
         <Dialog.Root open={open} onOpenChange={setOpen}>
           <Dialog.Trigger
             render={<Button variant="ghost" size="icon" />}

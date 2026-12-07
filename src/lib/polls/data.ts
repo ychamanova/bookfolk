@@ -35,16 +35,28 @@ export type NewPollOption = {
   coverId: number | null;
 };
 
+// With club set, the poll belongs to an existing club from the start: the
+// owner organizes it already signed in, the winner becomes the club's current
+// book, and voters who sign in join that club instead of starting a new one.
 export async function createPoll(input: {
   title: string;
   organizerName: string;
   options: NewPollOption[];
+  club?: { id: string; ownerId: string };
+  /** A signed-in organizer: the poll is tied to their account. */
+  organizerUserId?: string | null;
 }) {
   const token = newToken();
   const pollId = await db.transaction(async (tx) => {
     const [poll] = await tx
       .insert(polls)
-      .values({ title: input.title })
+      .values({
+        title: input.title,
+        ...(input.club && {
+          clubId: input.club.id,
+          clubStartedAt: new Date().toISOString(),
+        }),
+      })
       .returning({ id: polls.id });
     if (!poll) throw new Error("Poll insert returned no row");
     await tx.insert(pollOptions).values(
@@ -59,6 +71,7 @@ export async function createPoll(input: {
       displayName: input.organizerName,
       role: "organizer",
       tokenHash: hashToken(token),
+      userId: input.club?.ownerId ?? input.organizerUserId ?? null,
     });
     return poll.id;
   });
@@ -77,6 +90,42 @@ const participantForToken = (pollId: string, tokenHash: string) =>
       eq(participants.resumeKeyHash, tokenHash),
     ),
   );
+
+// Narrows a poll's participants to the (at most two) rows that could be this
+// viewer, so findViewer picks between them without loading the whole poll.
+function viewerCandidates(
+  pollId: string,
+  tokenHash: string | null,
+  userId: string | null,
+) {
+  const matches = [
+    userId ? eq(participants.userId, userId) : undefined,
+    tokenHash ? eq(participants.tokenHash, tokenHash) : undefined,
+    tokenHash ? eq(participants.resumeKeyHash, tokenHash) : undefined,
+  ];
+  return and(eq(participants.pollId, pollId), or(...matches));
+}
+
+// A signed-in viewer is matched by account first, so their ballot follows
+// them across devices; anyone else by their cookie token or resume key.
+function findViewer<
+  T extends {
+    tokenHash: string;
+    resumeKeyHash: string | null;
+    userId: string | null;
+  },
+>(people: T[], tokenHash: string | null, userId: string | null) {
+  if (userId) {
+    const own = people.find((person) => person.userId === userId);
+    if (own) return own;
+  }
+  if (!tokenHash) return undefined;
+  return people.find(
+    (person) =>
+      (person.tokenHash === tokenHash || person.resumeKeyHash === tokenHash) &&
+      (!userId || person.userId === null || person.userId === userId),
+  );
+}
 
 async function getBallots(
   pollId: string,
@@ -100,7 +149,11 @@ async function getBallots(
   return [...ballots.values()];
 }
 
-export async function getPollView(pollId: string, tokenHash: string | null) {
+export async function getPollView(
+  pollId: string,
+  tokenHash: string | null,
+  userId: string | null = null,
+) {
   const [poll] = await db.select().from(polls).where(eq(polls.id, pollId));
   if (!poll) return null;
 
@@ -125,12 +178,7 @@ export async function getPollView(pollId: string, tokenHash: string | null) {
       .orderBy(asc(participants.createdAt)),
   ]);
 
-  const viewerRow = tokenHash
-    ? people.find(
-        (person) =>
-          person.tokenHash === tokenHash || person.resumeKeyHash === tokenHash,
-      )
-    : undefined;
+  const viewerRow = findViewer(people, tokenHash, userId);
   const viewerScores: Ballot = {};
   if (viewerRow) {
     const rows = await db
@@ -184,6 +232,8 @@ type BallotResult = { error: string } | { token: string | null };
 export async function submitBallot(input: {
   pollId: string;
   tokenHash: string | null;
+  /** Set for signed-in voters: the ballot is stored on their account. */
+  userId?: string | null;
   displayName: string;
   scores: Ballot;
 }): Promise<BallotResult> {
@@ -209,20 +259,29 @@ export async function submitBallot(input: {
       return { error: "Score at least one book." };
     }
 
-    let [participant] = input.tokenHash
-      ? await tx
-          .select({ id: participants.id })
-          .from(participants)
-          .where(participantForToken(input.pollId, input.tokenHash))
-      : [];
+    const userId = input.userId ?? null;
+    const candidates = await tx
+      .select({
+        id: participants.id,
+        tokenHash: participants.tokenHash,
+        resumeKeyHash: participants.resumeKeyHash,
+        userId: participants.userId,
+      })
+      .from(participants)
+      .where(viewerCandidates(input.pollId, input.tokenHash, userId));
+    const participant = findViewer(candidates, input.tokenHash, userId);
 
     let token: string | null = null;
+    let participantId: string;
     if (participant) {
+      participantId = participant.id;
       await tx
         .update(participants)
         .set({
           displayName: input.displayName,
           votedAt: new Date().toISOString(),
+          // Adopts an anonymous ballot from this browser into the account.
+          ...(userId && { userId }),
         })
         .where(eq(participants.id, participant.id));
     } else {
@@ -234,24 +293,25 @@ export async function submitBallot(input: {
         return { error: "This poll has reached its voter limit." };
       }
       token = newToken();
-      [participant] = await tx
+      const [inserted] = await tx
         .insert(participants)
         .values({
           pollId: input.pollId,
           displayName: input.displayName,
           role: "voter",
           tokenHash: hashToken(token),
+          userId,
           votedAt: new Date().toISOString(),
         })
         .returning({ id: participants.id });
+      if (!inserted) throw new Error("Participant insert returned no row");
+      participantId = inserted.id;
     }
 
-    await tx.delete(scores).where(eq(scores.participantId, participant.id));
+    await tx.delete(scores).where(eq(scores.participantId, participantId));
     await tx
       .insert(scores)
-      .values(
-        values.map((value) => ({ ...value, participantId: participant.id })),
-      );
+      .values(values.map((value) => ({ ...value, participantId })));
     return { token };
   });
 }
@@ -259,8 +319,11 @@ export async function submitBallot(input: {
 export async function closePoll(
   pollId: string,
   tokenHash: string | null,
+  userId: string | null = null,
 ): Promise<{ error?: string }> {
-  if (!tokenHash) return { error: "Only the organizer can close voting." };
+  if (!tokenHash && !userId) {
+    return { error: "Only the organizer can close voting." };
+  }
   return db.transaction(async (tx) => {
     const [poll] = await tx
       .select({ status: polls.status })
@@ -269,16 +332,18 @@ export async function closePoll(
       .for("update");
     if (!poll) return { error: "This poll no longer exists." };
 
-    const [organizer] = await tx
-      .select({ id: participants.id })
+    const people = await tx
+      .select({
+        tokenHash: participants.tokenHash,
+        resumeKeyHash: participants.resumeKeyHash,
+        userId: participants.userId,
+        role: participants.role,
+      })
       .from(participants)
-      .where(
-        and(
-          participantForToken(pollId, tokenHash),
-          eq(participants.role, "organizer"),
-        ),
-      );
-    if (!organizer) return { error: "Only the organizer can close voting." };
+      .where(viewerCandidates(pollId, tokenHash, userId));
+    if (findViewer(people, tokenHash, userId)?.role !== "organizer") {
+      return { error: "Only the organizer can close voting." };
+    }
     if (poll.status !== "open") return {};
 
     const options = await tx
@@ -463,6 +528,27 @@ export async function claimPoll(
       .where(eq(participants.id, linked.id));
     return { status: "joined", clubId };
   });
+}
+
+// Open polls for a club, newest first, with whether this user has voted.
+export async function getOpenPollsForClub(clubId: string, userId: string) {
+  const rows = await db
+    .select({
+      id: polls.id,
+      title: polls.title,
+      votedAt: participants.votedAt,
+    })
+    .from(polls)
+    .leftJoin(
+      participants,
+      and(eq(participants.pollId, polls.id), eq(participants.userId, userId)),
+    )
+    .where(and(eq(polls.clubId, clubId), eq(polls.status, "open")))
+    .orderBy(desc(polls.createdAt));
+  return rows.map(({ votedAt, ...poll }) => ({
+    ...poll,
+    voted: votedAt !== null,
+  }));
 }
 
 export async function getWinningBookForClub(clubId: string) {
