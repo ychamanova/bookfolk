@@ -7,12 +7,19 @@ import {
   acceptBookClubInvitation,
   createBookClubForUser,
   deleteBookClub,
+  getBookClubForUser,
   inviteToBookClub,
   leaveBookClub,
   renameBookClub,
 } from "@/lib/book-clubs";
+import { normalizeBook } from "@/lib/books";
 import { MAX_CLUB_NAME_LENGTH } from "@/lib/club-constants";
 import { collapseWhitespace, logActionFailure, readField } from "@/lib/form";
+import {
+  addClubBook,
+  deleteClubBook,
+  getUnplannedPollWinner,
+} from "@/lib/meetings";
 import { isUuid } from "@/lib/uuid";
 
 export type ClubActionState = { error?: string; success?: boolean };
@@ -77,6 +84,98 @@ export async function renameClub(
     return { error: "Only the club owner can rename this book club." };
   }
   refreshSidebar();
+  return { success: true };
+}
+
+// Club books (each with its own meeting) can only be added or removed by
+// the owner.
+async function ownedClubFrom(formData: FormData) {
+  const user = await requireVerifiedActionUser();
+  const clubId = readField(formData, "clubId");
+  if (!isUuid(clubId)) return { error: "Invalid book club." };
+  const club = await getBookClubForUser(user.id, clubId);
+  if (club?.role !== "owner") {
+    return { error: "Only the club owner can change the club’s books." };
+  }
+  return { club };
+}
+
+function refreshClub(clubId: string) {
+  revalidatePath(`/book-clubs/${clubId}`, "layout");
+  revalidatePath("/shelf", "layout");
+}
+
+// Adds a book to the club's list without running a poll, and puts it on
+// every member's shelf as "Reading".
+export async function addClubBookAction(
+  _previous: ClubActionState,
+  formData: FormData,
+): Promise<ClubActionState> {
+  const owned = await ownedClubFrom(formData);
+  if ("error" in owned) return owned;
+  const book = normalizeBook({
+    title: readField(formData, "title"),
+    author: readField(formData, "author"),
+    openLibraryKey: readField(formData, "openLibraryKey"),
+    coverId: readField(formData, "coverId"),
+  });
+  if (!book) return { error: "Search for a book or type its title." };
+  if ("error" in book) return book;
+  try {
+    await addClubBook(owned.club.id, book);
+  } catch (error) {
+    logFailure("add club book", error);
+    return { error: "The book could not be added. Please try again." };
+  }
+  refreshClub(owned.club.id);
+  return { success: true };
+}
+
+// Puts the latest poll winner on the club's list so a meeting can be planned
+// around it.
+export async function planPollWinnerAction(
+  _previous: ClubActionState,
+  formData: FormData,
+): Promise<ClubActionState> {
+  const owned = await ownedClubFrom(formData);
+  if ("error" in owned) return owned;
+  const winner = await getUnplannedPollWinner(owned.club.id);
+  if (!winner) return { error: "That book is already on the club’s list." };
+  let meetingId: string;
+  try {
+    meetingId = await addClubBook(owned.club.id, {
+      title: winner.title,
+      author: winner.author,
+      openLibraryKey: winner.openLibraryKey,
+      coverId: winner.coverId,
+    });
+  } catch (error) {
+    logFailure("plan poll winner", error);
+    return { error: "The book could not be added. Please try again." };
+  }
+  refreshClub(owned.club.id);
+  redirect(`/book-clubs/${owned.club.id}/meetings/${meetingId}`);
+}
+
+// Removes a book from the club, with its meeting, questions, RSVPs and
+// bring-list. Members' shelves keep the book.
+export async function deleteClubBookAction(
+  _previous: ClubActionState,
+  formData: FormData,
+): Promise<ClubActionState> {
+  const owned = await ownedClubFrom(formData);
+  if ("error" in owned) return owned;
+  const meetingId = readField(formData, "meetingId");
+  if (!isUuid(meetingId)) return { error: "Invalid book." };
+  let deleted: boolean;
+  try {
+    deleted = await deleteClubBook(owned.club.id, meetingId);
+  } catch (error) {
+    logFailure("delete club book", error);
+    return { error: "The book could not be removed. Please try again." };
+  }
+  if (!deleted) return { error: "This book is no longer on the club’s list." };
+  refreshClub(owned.club.id);
   return { success: true };
 }
 

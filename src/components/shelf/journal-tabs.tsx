@@ -4,7 +4,7 @@ import { Tabs } from "@base-ui/react/tabs";
 import type { ReactNode } from "react";
 
 const tabClass =
-  "rounded-full px-4 py-1.5 text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[active]:bg-background data-[active]:text-foreground data-[active]:shadow-sm";
+  "-mb-px border-b border-transparent pb-2 font-serif text-lg text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:underline data-[active]:border-foreground data-[active]:text-foreground";
 
 export function JournalTabs({
   tabs,
@@ -16,7 +16,7 @@ export function JournalTabs({
       defaultValue={tabs[0]?.value}
       className="flex h-full flex-col gap-4"
     >
-      <Tabs.List className="flex w-fit gap-1 rounded-full border border-border bg-muted/60 p-1">
+      <Tabs.List className="flex gap-6 border-b border-border">
         {tabs.map((tab) => (
           <Tabs.Tab key={tab.value} value={tab.value} className={tabClass}>
             {tab.label}

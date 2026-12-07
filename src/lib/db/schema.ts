@@ -291,6 +291,11 @@ export const shelfBooks = pgTable(
     totalPages: integer("total_pages"),
     rating: smallint("rating"),
     takeaway: text("takeaway"),
+    // When the takeaway was last saved; shown as a date stamp under it.
+    takeawaySavedAt: timestamp("takeaway_saved_at", {
+      withTimezone: true,
+      mode: "string",
+    }),
     startedAt: timestamp("started_at", { withTimezone: true, mode: "string" }),
     finishedAt: timestamp("finished_at", {
       withTimezone: true,
@@ -367,5 +372,109 @@ export const shelfNotes = pgTable(
       sql`${table.page} IS NULL OR ${table.page} >= 0`,
     ),
     index("shelf_notes_book_idx").on(table.shelfBookId, table.createdAt),
+  ],
+);
+
+// A book on a club's list, with the get-together planned around it. A club
+// can plan several at once. One per club per book, keyed by a stable book key
+// (the Open Library key, or "title:" plus the lowercased title).
+export const clubMeetings = pgTable(
+  "club_meetings",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    clubId: uuid("club_id").notNull(),
+    bookKey: text("book_key").notNull(),
+    title: text("title").notNull(),
+    author: text("author"),
+    openLibraryKey: text("open_library_key"),
+    coverId: integer("cover_id"),
+    startsAt: timestamp("starts_at", { withTimezone: true, mode: "string" }),
+    place: text("place"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "club_meetings_club_id_fkey",
+      columns: [table.clubId],
+      foreignColumns: [bookClubs.id],
+    }).onDelete("cascade"),
+    uniqueIndex("club_meetings_club_book_unique").on(
+      table.clubId,
+      table.bookKey,
+    ),
+    check(
+      "club_meetings_place_check",
+      sql`${table.place} IS NULL OR char_length(${table.place}) <= 200`,
+    ),
+  ],
+);
+
+export const meetingRsvps = pgTable(
+  "meeting_rsvps",
+  {
+    meetingId: uuid("meeting_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    status: text("status", { enum: ["going", "not_going"] }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: "meeting_rsvps_pkey",
+      columns: [table.meetingId, table.userId],
+    }),
+    foreignKey({
+      name: "meeting_rsvps_meeting_id_fkey",
+      columns: [table.meetingId],
+      foreignColumns: [clubMeetings.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "meeting_rsvps_user_id_fkey",
+      columns: [table.userId],
+      foreignColumns: [authUsers.id],
+    }).onDelete("cascade"),
+    check(
+      "meeting_rsvps_status_check",
+      sql`${table.status} IN ('going', 'not_going')`,
+    ),
+  ],
+);
+
+// Discussion questions ("question") and what people are bringing ("item").
+export const meetingEntries = pgTable(
+  "meeting_entries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    meetingId: uuid("meeting_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    kind: text("kind", { enum: ["question", "item"] }).notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "meeting_entries_meeting_id_fkey",
+      columns: [table.meetingId],
+      foreignColumns: [clubMeetings.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "meeting_entries_user_id_fkey",
+      columns: [table.userId],
+      foreignColumns: [authUsers.id],
+    }).onDelete("cascade"),
+    check(
+      "meeting_entries_kind_check",
+      sql`${table.kind} IN ('question', 'item')`,
+    ),
+    check(
+      "meeting_entries_body_check",
+      sql`char_length(${table.body}) BETWEEN 1 AND 500`,
+    ),
+    index("meeting_entries_meeting_idx").on(table.meetingId),
   ],
 );

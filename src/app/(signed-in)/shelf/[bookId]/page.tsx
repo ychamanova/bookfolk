@@ -105,7 +105,11 @@ export default async function ShelfBookPage({
               label: "Your takeaway",
               content: (
                 <Card size="compact" className="flex flex-1 flex-col">
-                  <TakeawayForm bookId={book.id} takeaway={book.takeaway} />
+                  <TakeawayForm
+                    bookId={book.id}
+                    takeaway={book.takeaway}
+                    savedAt={book.takeawaySavedAt}
+                  />
                 </Card>
               ),
             },

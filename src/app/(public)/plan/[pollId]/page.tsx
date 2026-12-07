@@ -304,7 +304,7 @@ function NextStep({
   if (viewer.linked && poll.clubId) {
     return (
       <>
-        <p className="font-medium">Your book club is ready.</p>
+        <p className="font-medium">Your next book pick is ready in the club.</p>
         <Link
           href={`/book-clubs/${poll.clubId}`}
           className={buttonVariants({ className: "mt-3" })}

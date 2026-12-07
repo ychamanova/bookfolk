@@ -20,6 +20,9 @@ export default defineConfig({
     "poll_scores",
     "shelf_books",
     "shelf_notes",
+    "club_meetings",
+    "meeting_rsvps",
+    "meeting_entries",
   ],
   dbCredentials: { url: directDatabaseUrl() },
 });

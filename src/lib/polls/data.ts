@@ -557,6 +557,8 @@ export async function getWinningBookForClub(clubId: string) {
       title: pollOptions.title,
       author: pollOptions.author,
       coverId: pollOptions.coverId,
+      openLibraryKey: pollOptions.openLibraryKey,
+      at: polls.closedAt,
     })
     .from(polls)
     .innerJoin(pollOptions, eq(pollOptions.id, polls.winnerOptionId))

@@ -66,13 +66,13 @@ export function BookDetailsForm({
       <input type="hidden" name="bookId" value={bookId} />
       <fieldset>
         <legend className="text-sm font-medium">Status</legend>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
           {STATUS_ORDER.map((value) => (
             <label
               key={value}
               className={cn(
-                "cursor-pointer rounded-full border border-border px-3 py-1.5 text-sm transition-colors hover:bg-muted",
-                "has-checked:border-ink/80 has-checked:bg-primary has-focus-visible:ring-2 has-focus-visible:ring-ring",
+                "cursor-pointer border-b border-transparent pb-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground",
+                "has-checked:border-foreground has-checked:text-foreground has-focus-visible:underline",
               )}
             >
               <input

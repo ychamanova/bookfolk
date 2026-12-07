@@ -259,9 +259,7 @@ export default function DesignSystemPage() {
               </Button>
             </div>
             <div className="mt-4 flex gap-2">
-              <Badge variant="sage" dot>
-                Currently reading
-              </Badge>
+              <Badge variant="sage">Currently reading</Badge>
               <Badge>Fiction</Badge>
             </div>
             <p className="mt-4 text-xs text-muted-foreground">

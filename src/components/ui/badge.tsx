@@ -20,23 +20,15 @@ const badgeVariants = cva(
 function Badge({
   className,
   variant,
-  dot = false,
   children,
   ...props
-}: ComponentProps<"span"> &
-  VariantProps<typeof badgeVariants> & {
-    /** Leading status dot, e.g. "Currently reading". */
-    dot?: boolean;
-  }) {
+}: ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
   return (
     <span
       data-slot="badge"
       className={cn(badgeVariants({ variant }), className)}
       {...props}
     >
-      {dot && (
-        <span aria-hidden className="size-1.5 rounded-full bg-sage-deep" />
-      )}
       {children}
     </span>
   );

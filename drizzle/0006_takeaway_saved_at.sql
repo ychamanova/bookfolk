@@ -1,0 +1,1 @@
+ALTER TABLE "shelf_books" ADD COLUMN "takeaway_saved_at" timestamp with time zone;

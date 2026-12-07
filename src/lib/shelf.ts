@@ -121,7 +121,11 @@ export async function saveTakeaway(
 ) {
   const updated = await db
     .update(shelfBooks)
-    .set({ takeaway, updatedAt: new Date().toISOString() })
+    .set({
+      takeaway,
+      takeawaySavedAt: takeaway ? sql`now()` : null,
+      updatedAt: new Date().toISOString(),
+    })
     .where(ownBook(userId, bookId))
     .returning({ id: shelfBooks.id });
   return updated.length > 0;

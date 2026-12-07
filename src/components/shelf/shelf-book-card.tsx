@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { BookCover } from "@/components/polls/book-cover";
 import { StarDisplay } from "@/components/shelf/star-rating";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import type { ShelfBookSummary } from "@/lib/shelf";
@@ -33,12 +32,9 @@ export function ShelfBookCard({ book }: { book: ShelfBookSummary }) {
             </p>
           )}
           <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
-            <Badge
-              variant={book.status === "reading" ? "sage" : "outline"}
-              dot={book.status === "reading"}
-            >
+            <span className="text-[11px] font-medium tracking-[0.14em] text-muted-foreground uppercase">
               {STATUS_LABELS[book.status]}
-            </Badge>
+            </span>
             {book.rating && <StarDisplay rating={book.rating} />}
             {book.noteCount > 0 && (
               <span className="text-xs text-muted-foreground">

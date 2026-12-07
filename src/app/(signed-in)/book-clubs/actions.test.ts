@@ -23,6 +23,11 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 vi.mock("@/lib/auth/session", () => ({ requireVerifiedActionUser: vi.fn() }));
+vi.mock("@/lib/meetings", () => ({
+  addClubBook: vi.fn(),
+  deleteClubBook: vi.fn(),
+  getUnplannedPollWinner: vi.fn(),
+}));
 vi.mock("@/lib/book-clubs", () => ({
   acceptBookClubInvitation: vi.fn(),
   createBookClubForUser: vi.fn(),

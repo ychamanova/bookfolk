@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-// A slim sage progress line, like a ribbon marking your place.
+// A hairline rule with a darker stretch marking how far you've read.
 export function Progress({
   value,
   label = "Reading progress",
@@ -18,12 +18,9 @@ export function Progress({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-label={label}
-      className={cn("h-1 rounded-full bg-muted", className)}
+      className={cn("h-px bg-border", className)}
     >
-      <div
-        className="h-full rounded-full bg-sage-deep"
-        style={{ width: `${value}%` }}
-      />
+      <div className="h-full bg-foreground/60" style={{ width: `${value}%` }} />
     </div>
   );
 }

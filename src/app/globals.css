@@ -181,3 +181,47 @@
     @apply font-heading;
   }
 }
+
+/* react-day-picker, themed to the Reading Room: ink for the chosen day, a
+   serif month caption, smaller cells. */
+.rdp-root.bookfolk-calendar {
+  --rdp-accent-color: var(--foreground);
+  --rdp-accent-background-color: var(--muted);
+  --rdp-today-color: var(--foreground);
+  --rdp-day-height: 2.25rem;
+  --rdp-day-width: 2.25rem;
+  --rdp-day_button-height: 2.125rem;
+  --rdp-day_button-width: 2.125rem;
+  --rdp-day_button-border-radius: 0.5rem;
+  --rdp-selected-border: 1px solid var(--foreground);
+  --rdp-nav-height: 2.25rem;
+  --rdp-nav_button-height: 2rem;
+  --rdp-nav_button-width: 2rem;
+  font-size: 0.875rem;
+}
+.bookfolk-calendar .rdp-month_caption {
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  font-weight: 400;
+}
+.bookfolk-calendar .rdp-weekday {
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.bookfolk-calendar .rdp-chevron {
+  fill: var(--muted-foreground);
+}
+.bookfolk-calendar .rdp-day_button:hover:not(:disabled) {
+  background: var(--muted);
+}
+.bookfolk-calendar .rdp-selected .rdp-day_button {
+  background: var(--foreground);
+  color: var(--background);
+  font-weight: 500;
+}
+.bookfolk-calendar .rdp-today:not(.rdp-selected) .rdp-day_button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

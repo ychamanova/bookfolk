@@ -4,6 +4,7 @@ Open items to come back to. Last updated 2026-12-07.
 
 ## Before shipping
 
+- [ ] **Apply `drizzle/0005`–`0008` to test and main** (done on dev, 2026-12-07). 0006 adds `shelf_books.takeaway_saved_at` (takeaway date stamp); 0007 adds `club_meetings`, `meeting_rsvps` and `meeting_entries`; 0008 moves book details onto `club_meetings` (a club can plan several books) and drops 0005's `book_clubs.picked_*` columns. Club, book and meeting pages error until they're applied.
 - [ ] **Apply the shelf migration to main.** `drizzle/0004_shelf.sql` (`shelf_books`, `shelf_notes`) is on the Neon **dev** branch only. It isn't on `test` or `main`. Run `npm run db:migrate` with `.env.local` pointed at main. The main URL is saved in `.env.local.main-backup`; restore it afterwards.
 - [ ] **Click through the signed-in screens in a browser.** None of these have been checked visually:
   - [ ] Page header on every signed-in page (Your clubs, a club page, Invited, New club, Account, My shelf): centred title between the ruled lines, back link top left, buttons (e.g. "Plan your next read") top right on the title's row and on their own row on phones. Check long club names at medium widths.
@@ -11,10 +12,14 @@ Open items to come back to. Last updated 2026-12-07.
   - [ ] Page background gradient and the translucent sidebar/mobile header, in light and dark mode.
   - [ ] Sidebar: the serif logo goes to `/`, "My shelf" appears, and selected/hover states use `#ecebe7`. Also check the mobile drawer.
   - [ ] Pink buttons: rounded-corner shape and the even inner/outer shadow.
+  - [ ] Club page "Our books": the owner adds books with "Add a book" (search or type a title), and several can be planned at once. Each one shows its meeting date/place, opens its own meeting page, and lands on every member's shelf as Reading ("Want to read" moves to Reading; existing Reading/Read entries are left alone). Adding the same book twice doesn't duplicate it. "Delete" (owner) asks first, then removes the book and its meeting but leaves shelves alone.
+  - [ ] A closed poll's winner shows as "The poll picked" until the owner clicks "Plan a meeting", which adds it to Our books and opens its meeting page.
+  - [ ] Meeting page (click a book under Our books): owner sets date/time and place; everyone answers going / can't make it and sees who's coming; anyone adds discussion questions and what they're bringing; you can remove your own entries and the owner can remove any. Check dates show in your own time zone.
   - [ ] Club page: "Plan your next read" (owner only), the open-poll card (now a plain card), the bigger dot in "Your club · Owner", "Rename book club" in the `⋯` menu, and keyboard/focus behavior in the menu.
   - [ ] Shelf: add a book, the cards, remove a book.
   - [ ] Book page status card auto-saves: status and stars save on click (including clearing a rating), page numbers after a pause or on leaving the field, "Saving…/Saved." top right, errors at the bottom.
   - [ ] Book page tabs (Your takeaway / Notes / Quotes): switching, keyboard, add and delete notes and quotes in their own tabs.
+  - [ ] Takeaway date: today's date (e.g. "7 Dec, '26") shows top right when you're not editing; saving adds a "— date" stamp one line under the text, and saving again updates it. Clicking anywhere in the panel puts the cursor in the text.
   - [ ] Takeaway: click in to edit, Save/Cancel appear at the top once changed, the handwriting font and ruled lines line up with the text, no stray top line, box fills the column and grows as you type.
   - [ ] `/design-system` matches the reference image.
 - [ ] **Run the full club-poll flow on dev with two browsers:**
@@ -40,6 +45,8 @@ Open items to come back to. Last updated 2026-12-07.
   - [ ] Signed-in voting: a ballot is stored on the account, and an anonymous ballot moves onto the account.
   - [ ] An organizer closes a poll by account, not cookie.
   - [ ] `getOpenPollsForClub`.
+- [ ] Add a DB test for `addClubBook`: no duplicate club books, every member gets a Reading shelf entry without duplicates, and "Want to read" moves to Reading.
+- [ ] Add DB tests for meetings: `deleteClubBook` removes RSVPs and entries, meetings can't be reached through another club's id, RSVP upsert, only the owner sets details (checked in the action), and entry removal is limited to your own unless you're the owner.
 - [ ] Add DB tests for the shelf:
   - [ ] Owner scoping, so a guessed id can't open someone else's book.
   - [ ] Adding a duplicate Open Library book returns the existing one.
@@ -58,7 +65,7 @@ Open items to come back to. Last updated 2026-12-07.
 
 - [ ] Edit a saved note or quote. Today you can only add or delete them; there's no update action.
 
-- [ ] Add a club's poll winner to each member's "Reading" shelf automatically.
+- [ ] Add a closed poll's winner to the club's books automatically (today the owner clicks "Plan a meeting"). That also puts it on members' shelves via `addClubBook`.
 - [ ] Resurface one old note or quote on the signed-in home page.
 - [ ] Tags on notes, plus search across all notes (Postgres full-text search).
 - [ ] Notes per chapter, plus a "share with club" toggle (spoiler-safe club notes).
@@ -73,7 +80,6 @@ Open items to come back to. Last updated 2026-12-07.
 - [ ] Dark theme: use `var(--ink)` instead of the repeated `#f3f7fa`/`#1b1a2e`, and add an `--ink-inverse` token.
 - [ ] `addShelfNote`: one SQL statement instead of a transaction (fewer round trips on Neon).
 - [ ] Skip the auth lookup on anonymous votes when there's no session cookie (`getActionPollAccount` in poll actions).
-- [ ] Takeaway box: clicking the padding around the text doesn't focus it. Make the whole panel focus the textarea.
 - [ ] Optional: clear `requested.current` in `club-menu.tsx` when the menu closes without a choice, and make `UUID_PATTERN` private in `src/lib/uuid.ts`.
 
 ## Design system follow-ups
@@ -86,7 +92,7 @@ Open items to come back to. Last updated 2026-12-07.
 
 ## Feature ideas (from brainstorming)
 
-- [ ] A get-together card with RSVP and a calendar (.ics) file (already designed in `/design-system`).
+- [ ] A calendar (.ics) download for each meeting (meeting pages live at `/book-clubs/[clubId]/meetings/[meetingId]`).
 - [ ] Reading pace check-ins on the club page.
 - [ ] A nominations shelf that becomes a poll in one click.
 - [ ] Spoiler-safe chapter notes for clubs, plus a weekly "What's staying with you?" prompt.
