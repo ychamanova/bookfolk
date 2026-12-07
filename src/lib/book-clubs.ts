@@ -19,6 +19,7 @@ import {
   bookClubMembers as members,
 } from "@/lib/db/schema";
 import { isValidEmail, normalizeEmail } from "@/lib/email";
+import { isUuid } from "@/lib/uuid";
 
 export type ClubRole = "owner" | "member";
 
@@ -72,6 +73,13 @@ export async function getBookClubForUser(userId: string, clubId: string) {
     .from(bookClubs)
     .where(and(eq(bookClubs.id, clubId), isAccessibleBy(userId)));
   return club ?? null;
+}
+
+// The club, if this user owns it; null for members, strangers and bad ids.
+export async function getOwnedBookClub(userId: string, clubId: string) {
+  if (!isUuid(clubId)) return null;
+  const club = await getBookClubForUser(userId, clubId);
+  return club?.role === "owner" ? club : null;
 }
 
 export async function hasBookClubs(userId: string) {
@@ -220,6 +228,20 @@ export async function createBookClubForUser(ownerId: string, name: string) {
 }
 
 // Members and invitations are removed by the ON DELETE CASCADE foreign keys.
+// Only the owner can rename. Returns false if the club isn't theirs.
+export async function renameBookClub(
+  ownerId: string,
+  clubId: string,
+  name: string,
+) {
+  const renamed = await db
+    .update(bookClubs)
+    .set({ name })
+    .where(and(eq(bookClubs.id, clubId), eq(bookClubs.ownerId, ownerId)))
+    .returning({ id: bookClubs.id });
+  return renamed.length > 0;
+}
+
 export async function deleteBookClub(ownerId: string, clubId: string) {
   const deleted = await db
     .delete(bookClubs)

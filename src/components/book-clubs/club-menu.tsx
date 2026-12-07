@@ -4,12 +4,13 @@ import { Menu } from "@base-ui/react/menu";
 import { useRef, useState } from "react";
 import { deleteClub, leaveClub } from "@/app/(signed-in)/book-clubs/actions";
 import { InviteMemberDialog } from "@/components/book-clubs/invite-member-dialog";
+import { RenameClubDialog } from "@/components/book-clubs/rename-club-dialog";
 import { Button } from "@/components/ui/button";
 import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
 import type { ClubRole } from "@/lib/book-clubs";
 import { cn } from "@/lib/utils";
 
-type DialogName = "invite" | "delete" | "leave";
+type DialogName = "invite" | "rename" | "delete" | "leave";
 
 const MENU_ITEMS: Record<
   ClubRole,
@@ -17,12 +18,13 @@ const MENU_ITEMS: Record<
 > = {
   owner: [
     { dialog: "invite", label: "Invite members" },
+    { dialog: "rename", label: "Rename book club" },
     { dialog: "delete", label: "Delete book club", destructive: true },
   ],
   member: [{ dialog: "leave", label: "Leave book club", destructive: true }],
 };
 
-// Owners can invite and delete; members can leave. Each menu item opens a
+// Owners can invite, rename and delete; members can leave. Each menu item opens a
 // dialog, but only once the menu has finished closing, so the menu's focus
 // restoration and the dialog's focus trap never compete.
 export function ClubMenu({
@@ -86,6 +88,7 @@ export function ClubMenu({
       {role === "owner" ? (
         <>
           <InviteMemberDialog clubName={clubName} {...dialogProps("invite")} />
+          <RenameClubDialog clubName={clubName} {...dialogProps("rename")} />
           <ConfirmActionDialog
             fieldValue={clubId}
             title={`Delete ${clubName}?`}

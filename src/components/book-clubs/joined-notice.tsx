@@ -13,7 +13,7 @@ export function JoinedNotice() {
     }
   }, []);
   return (
-    <p role="status" className="mt-5 text-sm text-muted-foreground">
+    <p role="status" className="text-sm text-muted-foreground">
       You joined the book club.
     </p>
   );

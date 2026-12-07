@@ -5,5 +5,10 @@ export default auth.middleware({
 });
 
 export const config = {
-  matcher: ["/account/:path*", "/book-clubs/:path*", "/verify-email"],
+  matcher: [
+    "/account/:path*",
+    "/book-clubs/:path*",
+    "/shelf/:path*",
+    "/verify-email",
+  ],
 };

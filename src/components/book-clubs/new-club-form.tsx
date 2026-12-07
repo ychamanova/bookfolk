@@ -9,7 +9,7 @@ import { MAX_CLUB_NAME_LENGTH } from "@/lib/club-constants";
 export function NewClubForm() {
   const [state, action, pending] = useActionState(createClub, {});
   return (
-    <form action={action} className="mt-6 flex flex-col gap-4">
+    <form action={action} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <Field
           label="Book club name"

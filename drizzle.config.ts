@@ -18,6 +18,8 @@ export default defineConfig({
     "poll_options",
     "poll_participants",
     "poll_scores",
+    "shelf_books",
+    "shelf_notes",
   ],
   dbCredentials: { url: directDatabaseUrl() },
 });

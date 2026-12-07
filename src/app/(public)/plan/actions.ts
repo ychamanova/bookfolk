@@ -6,15 +6,16 @@ import { redirect } from "next/navigation";
 import { clearReturnPoll } from "@/lib/auth/post-signin-redirect";
 import { getActionSession } from "@/lib/auth/server";
 import { requireVerifiedActionUser } from "@/lib/auth/session";
+import { getOwnedBookClub } from "@/lib/book-clubs";
+import { normalizeBook } from "@/lib/books";
+import { collapseWhitespace, logActionFailure } from "@/lib/form";
+import { getActionPollAccount } from "@/lib/polls/account";
 import {
   DEFAULT_POLL_TITLE,
-  MAX_AUTHOR_LENGTH,
-  MAX_BOOK_TITLE_LENGTH,
   MAX_DISPLAY_NAME_LENGTH,
   MAX_POLL_OPTIONS,
   MAX_POLL_TITLE_LENGTH,
   MIN_POLL_OPTIONS,
-  OPEN_LIBRARY_KEY_PATTERN,
 } from "@/lib/polls/constants";
 import {
   claimPoll,
@@ -36,15 +37,10 @@ import { isUuid } from "@/lib/uuid";
 export type PollActionState = { error?: string; success?: boolean };
 
 const clean = (value: FormDataEntryValue | null) =>
-  String(value ?? "")
-    .replace(/\s+/g, " ")
-    .trim();
+  collapseWhitespace(String(value ?? ""));
 
-function logFailure(what: string, error: unknown) {
-  console.error(`[polls] ${what} failed`, {
-    type: error instanceof Error ? error.name : "UnknownError",
-  });
-}
+const logFailure = (what: string, error: unknown) =>
+  logActionFailure("polls", what, error);
 
 function parseDisplayName(formData: FormData) {
   const name = clean(formData.get("name"));
@@ -71,33 +67,13 @@ function parseBooks(raw: string): NewPollOption[] | string {
   const seen = new Set<string>();
   for (const item of input) {
     if (typeof item !== "object" || item === null) continue;
-    const record = item as Record<string, unknown>;
-    const title = clean(typeof record.title === "string" ? record.title : "");
-    if (!title) continue;
-    if (title.length > MAX_BOOK_TITLE_LENGTH) {
-      return `Book titles can be up to ${MAX_BOOK_TITLE_LENGTH} characters.`;
-    }
-    if (seen.has(title.toLowerCase())) {
-      return `“${title}” is on the list twice.`;
-    }
-    seen.add(title.toLowerCase());
-    const author =
-      typeof record.author === "string"
-        ? clean(record.author).slice(0, MAX_AUTHOR_LENGTH) || null
-        : null;
-    const key =
-      typeof record.openLibraryKey === "string" &&
-      OPEN_LIBRARY_KEY_PATTERN.test(record.openLibraryKey)
-        ? record.openLibraryKey
-        : null;
-    const coverId =
-      typeof record.coverId === "number" &&
-      Number.isSafeInteger(record.coverId) &&
-      record.coverId > 0 &&
-      record.coverId <= 2_147_483_647
-        ? record.coverId
-        : null;
-    books.push({ title, author, openLibraryKey: key, coverId });
+    const book = normalizeBook(item as Record<string, unknown>);
+    if (!book) continue;
+    if ("error" in book) return book.error;
+    const lower = book.title.toLowerCase();
+    if (seen.has(lower)) return `“${book.title}” is on the list twice.`;
+    seen.add(lower);
+    books.push(book);
   }
   if (books.length < MIN_POLL_OPTIONS) return "Add at least two books.";
   if (books.length > MAX_POLL_OPTIONS) {
@@ -113,13 +89,28 @@ export async function createPollAction(
   const title = clean(formData.get("title")) || DEFAULT_POLL_TITLE;
   if (title.length > MAX_POLL_TITLE_LENGTH) {
     return {
-      error: `Poll titles can be up to ${MAX_POLL_TITLE_LENGTH} characters.`,
+      error: `Names can be up to ${MAX_POLL_TITLE_LENGTH} characters.`,
     };
   }
-  const parsedName = parseDisplayName(formData);
-  if (parsedName.error !== undefined) return { error: parsedName.error };
+  const account = await getActionPollAccount();
+  const parsedName = account
+    ? { name: account.name }
+    : parseDisplayName(formData);
+  if ("error" in parsedName) return { error: parsedName.error };
   const books = parseBooks(String(formData.get("books") ?? ""));
   if (typeof books === "string") return { error: books };
+
+  // A poll for an existing club: only its owner can start one.
+  let club: { id: string; ownerId: string } | undefined;
+  const clubId = clean(formData.get("clubId"));
+  if (clubId) {
+    if (!account) redirect("/signin");
+    const found = await getOwnedBookClub(account.id, clubId);
+    if (!found) {
+      return { error: "Only the club owner can plan its next read." };
+    }
+    club = { id: found.id, ownerId: account.id };
+  }
 
   let pollId: string;
   try {
@@ -127,6 +118,8 @@ export async function createPollAction(
       title,
       organizerName: parsedName.name,
       options: books,
+      club,
+      organizerUserId: account?.id ?? null,
     });
     pollId = created.pollId;
     await setParticipantCookie(pollId, created.token);
@@ -143,8 +136,11 @@ export async function submitBallotAction(
 ): Promise<PollActionState> {
   const pollId = String(formData.get("pollId") ?? "");
   if (!isUuid(pollId)) return { error: "Invalid poll." };
-  const parsedName = parseDisplayName(formData);
-  if (parsedName.error !== undefined) return { error: parsedName.error };
+  const account = await getActionPollAccount();
+  const parsedName = account
+    ? { name: account.name }
+    : parseDisplayName(formData);
+  if ("error" in parsedName) return { error: parsedName.error };
 
   const scores: Record<string, number> = {};
   for (const [field, value] of formData) {
@@ -165,6 +161,7 @@ export async function submitBallotAction(
     const result = await submitBallot({
       pollId,
       tokenHash: await getParticipantTokenHash(pollId),
+      userId: account?.id ?? null,
       displayName: parsedName.name,
       scores,
     });
@@ -188,6 +185,7 @@ export async function closePollAction(
     const result = await closePoll(
       pollId,
       await getParticipantTokenHash(pollId),
+      (await getActionPollAccount())?.id ?? null,
     );
     if (result.error) return result;
   } catch (error) {

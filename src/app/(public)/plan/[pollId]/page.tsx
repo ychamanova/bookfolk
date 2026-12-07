@@ -13,8 +13,7 @@ import { ShareLink } from "@/components/polls/share-link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageContainer } from "@/components/ui/page-container";
-import { getSession } from "@/lib/auth/server";
-import { isEmailVerified } from "@/lib/book-clubs";
+import { getPollAccount, type PollAccount } from "@/lib/polls/account";
 import { getPollVersion, getPollView, type PollView } from "@/lib/polls/data";
 import { MAX_SCORE } from "@/lib/polls/tally";
 import { getParticipantTokenHash } from "@/lib/polls/token";
@@ -38,11 +37,16 @@ export default async function PollPage({
   const { pollId } = await params;
   if (!isUuid(pollId)) notFound();
 
-  const tokenHash = await getParticipantTokenHash(pollId);
-  // The version is read first: if anything changes in between, the next
-  // status check sees a newer version and refreshes again.
-  const version = await getPollVersion(pollId);
-  const poll = version ? await getPollView(pollId, tokenHash) : null;
+  // The version is read before the view: if anything changes in between, the
+  // next status check sees a newer version and refreshes again.
+  const [tokenHash, account, version] = await Promise.all([
+    getParticipantTokenHash(pollId),
+    getPollAccount(),
+    getPollVersion(pollId),
+  ]);
+  const poll = version
+    ? await getPollView(pollId, tokenHash, account?.id ?? null)
+    : null;
   if (!poll || !version) notFound();
 
   const { linked } = await searchParams;
@@ -69,13 +73,14 @@ export default async function PollPage({
         )}
 
         {poll.status === "open" ? (
-          <OpenPoll poll={poll} isOrganizer={isOrganizer} version={version} />
-        ) : (
-          <ClosedPoll
+          <OpenPoll
             poll={poll}
             isOrganizer={isOrganizer}
-            account={await getVerifiedAccount()}
+            version={version}
+            accountName={account?.name}
           />
+        ) : (
+          <ClosedPoll poll={poll} isOrganizer={isOrganizer} account={account} />
         )}
       </div>
     </PageContainer>
@@ -86,10 +91,12 @@ function OpenPoll({
   poll,
   isOrganizer,
   version,
+  accountName,
 }: {
   poll: PollView;
   isOrganizer: boolean;
   version: string;
+  accountName?: string;
 }) {
   const voted = poll.participants.filter((person) => person.voted);
   const waiting = poll.participants.length - voted.length;
@@ -122,6 +129,7 @@ function OpenPoll({
           defaultName={viewer?.displayName ?? ""}
           defaultScores={viewer?.scores ?? {}}
           hasVoted={viewer?.voted ?? false}
+          accountName={accountName}
         />
       </Card>
 
@@ -175,18 +183,6 @@ function OpenPoll({
   );
 }
 
-// The signed-in account, if it can join a club right away. Unverified users
-// go through the sign-in flow, which sends them to verify their email first.
-async function getVerifiedAccount() {
-  const { data: session } = await getSession();
-  if (!session?.user) return null;
-  return (await isEmailVerified(session.user.id))
-    ? { name: session.user.name }
-    : null;
-}
-
-type Account = Awaited<ReturnType<typeof getVerifiedAccount>>;
-
 function ClosedPoll({
   poll,
   isOrganizer,
@@ -194,7 +190,7 @@ function ClosedPoll({
 }: {
   poll: PollView;
   isOrganizer: boolean;
-  account: Account;
+  account: PollAccount | null;
 }) {
   const optionsById = new Map(
     poll.options.map((option) => [option.id, option]),
@@ -284,7 +280,7 @@ function NextStep({
   poll: PollView;
   viewer: PollView["viewer"];
   isOrganizer: boolean;
-  account: Account;
+  account: PollAccount | null;
 }) {
   if (!viewer) {
     return (

@@ -1,6 +1,7 @@
 import { AcceptInvitationForm } from "@/components/book-clubs/accept-invitation-form";
+import { AppPage } from "@/components/ui/app-page";
 import { Card } from "@/components/ui/card";
-import { PageContainer } from "@/components/ui/page-container";
+
 import { requireUser } from "@/lib/auth/session";
 import { getInvitationsForUser } from "@/lib/book-clubs";
 
@@ -9,20 +10,23 @@ export default async function InvitedPage() {
   const invitations = await getInvitationsForUser(user.id);
 
   return (
-    <PageContainer>
-      <h1 className="text-3xl font-semibold tracking-tight">Invited</h1>
+    <AppPage
+      eyebrow="Waiting for you"
+      title="Invited"
+      description="Book clubs that would like you to join them."
+    >
       {invitations.length === 0 ? (
-        <p className="mt-6 py-6 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           No pending invitations. Invitations sent to {user.email} will appear
           here.
         </p>
       ) : (
-        <ul className="mt-6 flex flex-col gap-3">
+        <ul className="flex flex-col gap-3">
           {invitations.map((invitation) => (
             <li key={invitation.id}>
               <Card size="compact" className="space-y-4">
                 <div>
-                  <h2 className="font-medium">{invitation.clubName}</h2>
+                  <h2 className="font-serif text-lg">{invitation.clubName}</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
                     Invited by {invitation.invitedByName}
                   </p>
@@ -36,6 +40,6 @@ export default async function InvitedPage() {
           ))}
         </ul>
       )}
-    </PageContainer>
+    </AppPage>
   );
 }

@@ -6,11 +6,11 @@ import {
   type BookDraft,
   BookSearchInput,
 } from "@/components/polls/book-search-input";
+import { ParticipantNameField } from "@/components/polls/participant-name-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   DEFAULT_POLL_TITLE,
-  MAX_DISPLAY_NAME_LENGTH,
   MAX_POLL_OPTIONS,
   MAX_POLL_TITLE_LENGTH,
   MIN_POLL_OPTIONS,
@@ -24,7 +24,14 @@ const emptyBook = (): BookDraft => ({
   coverId: null,
 });
 
-export function NewPollForm() {
+export function NewPollForm({
+  clubId,
+  accountName,
+}: {
+  clubId?: string;
+  /** Signed in: the poll uses the account's name, so none is asked for. */
+  accountName?: string;
+} = {}) {
   const [state, action, pending] = useActionState(createPollAction, {});
   const [books, setBooks] = useState<BookDraft[]>(() => [
     emptyBook(),
@@ -34,38 +41,39 @@ export function NewPollForm() {
   // Controlled, so React's form reset after the action keeps what was typed
   // when the server returns a validation error.
   const [title, setTitle] = useState("");
-  const [name, setName] = useState("");
   const filled = books.filter((book) => book.title.trim());
 
   return (
     <form action={action} className="mt-6 flex flex-col gap-5">
+      {clubId && <input type="hidden" name="clubId" value={clubId} />}
+      {/* A poll for an existing club only needs a title; otherwise the name
+          also becomes the new club's name when voting ends. */}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="title" className="text-sm font-medium">
-          Poll title <span className="text-muted-foreground">(optional)</span>
+          {clubId ? "Poll title" : "Poll / book club name"}{" "}
+          <span className="text-muted-foreground">(optional)</span>
         </label>
         <Input
           id="title"
           name="title"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          placeholder={DEFAULT_POLL_TITLE}
+          placeholder={clubId ? DEFAULT_POLL_TITLE : "The Slow Reading Society"}
           maxLength={MAX_POLL_TITLE_LENGTH}
+          aria-describedby={clubId ? undefined : "title-hint"}
         />
+        {!clubId && (
+          <p id="title-hint" className="text-xs text-muted-foreground">
+            Your book club takes this name when voting ends. Leave it blank and
+            we’ll name it after you.
+          </p>
+        )}
       </div>
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="name" className="text-sm font-medium">
-          Your name
-        </label>
-        <Input
-          id="name"
-          name="name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          required
-          autoComplete="given-name"
-          maxLength={MAX_DISPLAY_NAME_LENGTH}
-        />
-      </div>
+      <ParticipantNameField
+        id="name"
+        accountName={accountName}
+        accountLabel="Organizing as"
+      />
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1.5 text-sm font-medium">
