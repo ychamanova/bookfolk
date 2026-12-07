@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { AddToCalendar } from "@/components/meetings/add-to-calendar";
 import {
   EntryForm,
   MeetingDetails,
@@ -117,13 +118,24 @@ export default async function MeetingPage({
               </p>
             )}
           </div>
-          <MeetingDetails
-            clubId={club.id}
-            meetingId={book.id}
-            startsAt={book.startsAt}
-            place={book.place}
-            canEdit={isOwner}
-          />
+          <div className="flex min-w-0 flex-col gap-4">
+            <MeetingDetails
+              clubId={club.id}
+              meetingId={book.id}
+              startsAt={book.startsAt}
+              place={book.place}
+              canEdit={isOwner}
+            />
+            {book.startsAt && (
+              <AddToCalendar
+                meetingId={book.id}
+                title={`${club.name}: ${book.title}`}
+                startsAt={book.startsAt}
+                place={book.place}
+                details={`Book club meeting for ${book.title}${book.author ? ` by ${book.author}` : ""}.`}
+              />
+            )}
+          </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-6">
           <p className="text-sm font-medium">

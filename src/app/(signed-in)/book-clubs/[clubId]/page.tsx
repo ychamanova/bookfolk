@@ -59,7 +59,7 @@ export default async function BookClubPage({
       }
       title={club.name}
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {club.role === "owner" && (
             <>
               <AddClubBookButton clubId={club.id} />

@@ -14,6 +14,7 @@ Open items to come back to. Last updated 2026-12-07.
   - [ ] Pink buttons: rounded-corner shape and the even inner/outer shadow.
   - [ ] Club page "Our books": the owner adds books with "Add a book" (search or type a title), and several can be planned at once. Each one shows its meeting date/place, opens its own meeting page, and lands on every member's shelf as Reading ("Want to read" moves to Reading; existing Reading/Read entries are left alone). Adding the same book twice doesn't duplicate it. "Delete" (owner) asks first, then removes the book and its meeting but leaves shelves alone.
   - [ ] A closed poll's winner shows as "The poll picked" until the owner clicks "Plan a meeting", which adds it to Our books and opens its meeting page.
+  - [ ] "Add to calendar" on a dated meeting: Google opens a pre-filled event in a new tab; "Apple / Outlook (.ics)" downloads a file that opens in Calendar. Check the time is right in each.
   - [ ] Meeting page (click a book under Our books): owner sets date/time and place; everyone answers going / can't make it and sees who's coming; anyone adds discussion questions and what they're bringing; you can remove your own entries and the owner can remove any. Check dates show in your own time zone.
   - [ ] Club page: "Plan your next read" (owner only), the open-poll card (now a plain card), the bigger dot in "Your club · Owner", "Rename book club" in the `⋯` menu, and keyboard/focus behavior in the menu.
   - [ ] Shelf: add a book, the cards, remove a book.
@@ -92,7 +93,7 @@ Open items to come back to. Last updated 2026-12-07.
 
 ## Feature ideas (from brainstorming)
 
-- [ ] A calendar (.ics) download for each meeting (meeting pages live at `/book-clubs/[clubId]/meetings/[meetingId]`).
+- [ ] Let the owner set an end time (calendar events assume two hours), and update calendars when the date changes (today people re-add the event).
 - [ ] Reading pace check-ins on the club page.
 - [ ] A nominations shelf that becomes a poll in one click.
 - [ ] Spoiler-safe chapter notes for clubs, plus a weekly "What's staying with you?" prompt.

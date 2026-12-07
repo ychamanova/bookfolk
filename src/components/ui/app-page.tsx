@@ -32,20 +32,20 @@ export function AppPage({
 }) {
   return (
     <main className="relative flex-1 px-6 py-8 md:px-12 md:py-10">
-      {/* Back link and page actions sit at the top corners of the screen, on
-          the title's row but out of its way. On phones they get their own
-          row above it. */}
+      {/* Back link and page actions get their own row above the title. Only
+          on very wide screens, where there's room, do they move up beside
+          it, at the top corners. */}
       {(back || actions) && (
-        <div className="mb-6 flex items-start justify-between gap-4 md:pointer-events-none md:absolute md:inset-x-12 md:top-10 md:mb-0 md:*:pointer-events-auto">
+        <div className="mb-6 flex items-start justify-between gap-4 2xl:pointer-events-none 2xl:absolute 2xl:inset-x-12 2xl:top-10 2xl:mb-0 2xl:*:pointer-events-auto">
           <div className="-ml-3">{back}</div>
-          <div className="flex justify-end">{actions}</div>
+          <div className="flex flex-wrap justify-end">{actions}</div>
         </div>
       )}
       <div className={cn("w-full", !wide && "max-w-3xl")}>
         <header
           className={cn(
             "flex flex-col items-center border-b border-border pb-6 text-center",
-            (back || actions) && "md:px-28",
+            (back || actions) && "2xl:px-28",
           )}
         >
           <h1 className="max-w-full text-4xl tracking-tight">
